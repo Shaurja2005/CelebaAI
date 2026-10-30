@@ -1,0 +1,16 @@
+node_modules
+.next
+coverage
+playwright-report
+test-results
+.git
+*.md
+docs/
+tests/
+.env*
+.github/
+vitest.config.ts
+playwright.config.ts
+tsconfig.json
+eslint.config.mjs
+prettier.config.mjs
