@@ -24,19 +24,43 @@ export const WEDDING_TIMELINE: TimelineTemplate = {
     { weeksBefore: 50, phase: 'book', title: 'Shortlist and book venue; lock the date' },
     { weeksBefore: 44, phase: 'book', title: 'Book photographer/videographer' },
     { weeksBefore: 40, phase: 'plan', title: 'Shortlist caterers; schedule tastings' },
-    { weeksBefore: 36, phase: 'prepare', title: 'Start attire shopping and beauty trials planning' },
+    {
+      weeksBefore: 36,
+      phase: 'prepare',
+      title: 'Start attire shopping and beauty trials planning',
+    },
     { weeksBefore: 30, phase: 'prepare', title: 'Send save-the-dates' },
-    { weeksBefore: 26, phase: 'book', title: 'Book entertainment and decorator; arrange guest accommodation' },
+    {
+      weeksBefore: 26,
+      phase: 'book',
+      title: 'Book entertainment and decorator; arrange guest accommodation',
+    },
     { weeksBefore: 20, phase: 'prepare', title: 'Finalize menu; design invitations' },
     { weeksBefore: 16, phase: 'prepare', title: 'Send invitations' },
     { weeksBefore: 12, phase: 'book', title: 'Book transport; schedule hair/makeup trials' },
     { weeksBefore: 8, phase: 'confirm', title: 'Set RSVP deadline; finalize decor plan' },
     { weeksBefore: 6, phase: 'prepare', title: 'Final attire fittings' },
-    { weeksBefore: 4, phase: 'confirm', title: 'Confirm all vendors in writing; draft seating plan' },
-    { weeksBefore: 2, phase: 'confirm', title: 'Share final headcount with caterer; settle balance payments' },
-    { weeksBefore: 1, phase: 'confirm', title: 'Rehearsal; pack emergency kit; share day-of schedule with vendors' },
+    {
+      weeksBefore: 4,
+      phase: 'confirm',
+      title: 'Confirm all vendors in writing; draft seating plan',
+    },
+    {
+      weeksBefore: 2,
+      phase: 'confirm',
+      title: 'Share final headcount with caterer; settle balance payments',
+    },
+    {
+      weeksBefore: 1,
+      phase: 'confirm',
+      title: 'Rehearsal; pack emergency kit; share day-of schedule with vendors',
+    },
     { weeksBefore: 0, phase: 'event', title: 'Wedding day' },
-    { weeksBefore: -1, phase: 'wrapup', title: 'Send thank-you notes; collect photos; settle final invoices' },
+    {
+      weeksBefore: -1,
+      phase: 'wrapup',
+      title: 'Send thank-you notes; collect photos; settle final invoices',
+    },
   ],
 } as const;
 
@@ -61,17 +85,29 @@ export const BIRTHDAY_TIMELINE: TimelineTemplate = {
 export const COMMUNITY_TIMELINE: TimelineTemplate = {
   horizonWeeks: 16,
   entries: [
-    { weeksBefore: 16, phase: 'plan', title: 'Form organizing committee; define goals and audience' },
+    {
+      weeksBefore: 16,
+      phase: 'plan',
+      title: 'Form organizing committee; define goals and audience',
+    },
     { weeksBefore: 14, phase: 'book', title: 'Check permissions and permits; secure venue' },
     { weeksBefore: 12, phase: 'plan', title: 'Set budget; approach sponsors' },
     { weeksBefore: 10, phase: 'prepare', title: 'Recruit and assign volunteers' },
     { weeksBefore: 8, phase: 'book', title: 'Book sound/AV, stage, and food vendors' },
     { weeksBefore: 6, phase: 'prepare', title: 'Launch publicity campaign' },
-    { weeksBefore: 4, phase: 'confirm', title: 'Finalize safety, first-aid, crowd and insurance plan' },
+    {
+      weeksBefore: 4,
+      phase: 'confirm',
+      title: 'Finalize safety, first-aid, crowd and insurance plan',
+    },
     { weeksBefore: 2, phase: 'confirm', title: 'Volunteer briefing; finalize run-of-show' },
     { weeksBefore: 1, phase: 'confirm', title: 'Confirm vendors; site walk-through' },
     { weeksBefore: 0, phase: 'event', title: 'Event day' },
-    { weeksBefore: -1, phase: 'wrapup', title: 'Clean-up review; thank sponsors and volunteers; publish a short report' },
+    {
+      weeksBefore: -1,
+      phase: 'wrapup',
+      title: 'Clean-up review; thank sponsors and volunteers; publish a short report',
+    },
   ],
 } as const;
 
