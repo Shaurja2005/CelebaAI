@@ -1,14 +1,15 @@
 /**
- * Event brief wizard — multi-step form (FR-1.1 to FR-1.3).
- * Steps: 1. Event basics, 2. Budget & guests, 3. Vibe & constraints.
+ * Event brief wizard — multi-step form (FR-1.1 to FR-1.5).
+ * Steps: 1. Event basics, 2. Budget & guests, 3. Vibe, priorities & constraints.
  * All validation is client-side with zod + custom messages.
- * WCAG 2.2 AA: labels, aria-invalid, aria-describedby, focus management.
+ * WCAG 2.2 AA: labels, aria-invalid, aria-describedby, focus management, linked error summary.
  */
 'use client';
 
 import React, { useState, useId, useRef } from 'react';
 import type { EventBrief } from '@/lib/domain/types';
 import { EventBriefSchema } from '@/lib/domain/schemas';
+import { addDays, daysBetween, todayLocalISO } from '@/lib/domain/dates';
 import { PLAN_SCHEMA_VERSION } from '@/lib/constants';
 import styles from './EventWizard.module.css';
 import { Step1, Step2 } from './WizardSteps';
@@ -21,6 +22,15 @@ interface Props {
 
 type Step = 1 | 2 | 3;
 
+const FIELD_SUFFIX: Record<string, string> = {
+  title: 'title',
+  eventDate: 'date',
+  location: 'location',
+  guestCount: 'guests',
+  totalBudgetMajor: 'budget',
+  honoreeAge: 'age',
+};
+
 export function EventWizard({ onComplete }: Props): React.JSX.Element {
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<FormState>(INITIAL_FORM_STATE);
@@ -29,7 +39,13 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
   const uid = useId();
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]): void {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      // Clear priorities if eventType changed so invalid category ids aren't carried over
+      if (key === 'eventType' && value !== prev.eventType) {
+        return { ...prev, [key]: value, priorities: [] };
+      }
+      return { ...prev, [key]: value };
+    });
     setErrors((prev) => {
       const next = { ...prev };
       delete next[key];
@@ -41,28 +57,41 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
     const errs: Record<string, string> = {};
     if (!form.title.trim()) errs['title'] = 'Event title is required.';
     else if (form.title.length > 80) errs['title'] = 'Title must be 80 characters or fewer.';
-    if (!form.eventDate) errs['eventDate'] = 'Event date is required.';
-    else {
+
+    if (!form.eventDate) {
+      errs['eventDate'] = 'Event date is required.';
+    } else {
       const [y, m, d] = form.eventDate.split('-').map(Number);
-      if (y && m && d) {
-        const dt = new Date(Date.UTC(y, m - 1, d));
-        if (dt.getUTCMonth() !== m - 1) errs['eventDate'] = 'Please enter a valid calendar date.';
+      const dt = y && m && d ? new Date(Date.UTC(y, m - 1, d)) : null;
+      if (!dt || dt.getUTCMonth() !== (m ?? 0) - 1 || dt.getUTCDate() !== d) {
+        errs['eventDate'] = 'Please enter a valid calendar date.';
+      } else {
+        const today = todayLocalISO(new Date());
+        const maxDate = addDays(today, 365 * 3 + 1);
+        if (daysBetween(today, form.eventDate) < 0) {
+          errs['eventDate'] = 'Event date must be today or in the future.';
+        } else if (daysBetween(maxDate, form.eventDate) > 0) {
+          errs['eventDate'] = 'Event date must be within 3 years from today.';
+        }
       }
     }
+
     if (!form.location.trim()) errs['location'] = 'Location is required.';
     return errs;
   }
 
   function validateStep2(): Record<string, string> {
     const errs: Record<string, string> = {};
-    const guests = parseInt(form.guestCount, 10);
+    const guests = Number(form.guestCount);
     if (!form.guestCount) errs['guestCount'] = 'Guest count is required.';
-    else if (!Number.isInteger(guests) || guests < 1) errs['guestCount'] = 'Must be at least 1 guest.';
+    else if (!Number.isInteger(guests) || guests < 1)
+      errs['guestCount'] = 'Must be at least 1 guest.';
     else if (guests > 5000) errs['guestCount'] = 'Maximum 5,000 guests.';
 
     const budget = parseFloat(form.totalBudgetMajor);
     if (!form.totalBudgetMajor) errs['totalBudgetMajor'] = 'Budget is required.';
-    else if (isNaN(budget) || budget <= 0) errs['totalBudgetMajor'] = 'Enter a positive budget amount.';
+    else if (isNaN(budget) || budget <= 0)
+      errs['totalBudgetMajor'] = 'Enter a positive budget amount.';
     else if (budget > 1_000_000_000) errs['totalBudgetMajor'] = 'Budget exceeds the maximum.';
 
     if (form.eventType === 'birthday' && form.honoreeAge) {
@@ -73,10 +102,7 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
   }
 
   function handleNext(): void {
-    let errs: Record<string, string> = {};
-    if (step === 1) errs = validateStep1();
-    else if (step === 2) errs = validateStep2();
-
+    const errs = step === 1 ? validateStep1() : step === 2 ? validateStep2() : {};
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       setTimeout(() => errorSummaryRef.current?.focus(), 50);
@@ -101,7 +127,7 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
       venueType: form.venueType,
       vibe: form.vibe as EventBrief['vibe'],
       styleNotes: form.styleNotes.slice(0, 300),
-      priorities: [],
+      priorities: form.priorities as EventBrief['priorities'],
       constraints: {
         dietary: form.dietary as EventBrief['constraints']['dietary'],
         accessibilityNeeds: form.accessibilityNeeds,
@@ -128,12 +154,15 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
     onComplete(result.data);
   }
 
-  const errCount = Object.keys(errors).length;
+  const errEntries = Object.entries(errors);
 
   return (
     <div className={styles.wizard}>
       {/* Progress indicator */}
-      <div className={styles.progress} aria-label={`Step ${step} of 3`}>
+      <p className="sr-only" aria-live="polite">
+        Step {step} of 3
+      </p>
+      <div className={styles.progress} aria-hidden="true">
         {([1, 2, 3] as Step[]).map((s) => (
           <div
             key={s}
@@ -148,8 +177,8 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
         ))}
       </div>
 
-      {/* Error summary */}
-      {errCount > 0 && (
+      {/* Error summary with links to fields (FR-1.3) */}
+      {errEntries.length > 0 && (
         <div
           ref={errorSummaryRef}
           role="alert"
@@ -160,40 +189,36 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
         >
           <span aria-hidden="true">⚠️</span>
           <div>
-            <strong>Please fix {errCount} error{errCount > 1 ? 's' : ''}:</strong>
-            <ul>
-              {Object.values(errors).map((msg, i) => (
-                <li key={i}>{msg}</li>
-              ))}
+            <strong>
+              Please fix {errEntries.length} error{errEntries.length > 1 ? 's' : ''}:
+            </strong>
+            <ul style={{ marginTop: 'var(--space-2)', paddingLeft: 'var(--space-5)' }}>
+              {errEntries.map(([fieldKey, msg]) => {
+                const targetSuffix = FIELD_SUFFIX[fieldKey];
+                return (
+                  <li key={fieldKey}>
+                    {targetSuffix ? (
+                      <a
+                        href={`#${uid}-${targetSuffix}`}
+                        style={{ color: 'inherit', textDecoration: 'underline' }}
+                      >
+                        {msg}
+                      </a>
+                    ) : (
+                      msg
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>
       )}
 
       <form onSubmit={handleSubmit} noValidate>
-        {step === 1 && (
-          <Step1
-            form={form}
-            errors={errors}
-            uid={uid}
-            update={update}
-          />
-        )}
-        {step === 2 && (
-          <Step2
-            form={form}
-            errors={errors}
-            uid={uid}
-            update={update}
-          />
-        )}
-        {step === 3 && (
-          <Step3
-            form={form}
-            uid={uid}
-            update={update}
-          />
-        )}
+        {step === 1 && <Step1 form={form} errors={errors} uid={uid} update={update} />}
+        {step === 2 && <Step2 form={form} errors={errors} uid={uid} update={update} />}
+        {step === 3 && <Step3 form={form} uid={uid} update={update} />}
 
         <div className={styles.actions}>
           {step > 1 && (
@@ -206,11 +231,16 @@ export function EventWizard({ onComplete }: Props): React.JSX.Element {
             </button>
           )}
           {step < 3 ? (
-            <button type="button" className="btn btn-primary" onClick={handleNext}>
+            <button
+              key="wizard-next"
+              type="button"
+              className="btn btn-primary"
+              onClick={handleNext}
+            >
               Continue →
             </button>
           ) : (
-            <button type="submit" className="btn btn-primary">
+            <button key="wizard-submit" type="submit" className="btn btn-primary">
               ✨ Create My Plan
             </button>
           )}

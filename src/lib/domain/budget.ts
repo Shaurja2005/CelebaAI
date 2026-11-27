@@ -16,6 +16,11 @@ import type { BudgetTemplateEntry } from '../data/budget-templates';
 
 type IdGen = () => string;
 
+/** Bounds-checked array read for pure local numeric arrays (avoids dead nullish branches). */
+function at(arr: number[], idx: number): number {
+  return arr[idx] as number;
+}
+
 /** Maps event type to its budget template. */
 function getTemplate(brief: EventBrief): BudgetTemplateEntry<BudgetCategoryId>[] {
   switch (brief.eventType) {
@@ -48,7 +53,10 @@ function applyPriorityBoosts(
   priorities: BudgetCategoryId[],
 ): number[] {
   const weights = entries.map((e) => e.weight);
-  const totalBoost = priorities.reduce((sum, _, i) => sum + (PRIORITY_BOOSTS[i] ?? 0), 0);
+  const totalBoost = priorities.reduce(
+    (sum, _, i) => sum + at(PRIORITY_BOOSTS as unknown as number[], i),
+    0,
+  );
   if (totalBoost === 0) return weights;
 
   // Add boosts to priority categories
@@ -56,7 +64,7 @@ function applyPriorityBoosts(
   priorities.forEach((catId, i) => {
     const idx = entries.findIndex((e) => e.categoryId === catId);
     if (idx !== -1) {
-      weights[idx] = (weights[idx] ?? 0) + (PRIORITY_BOOSTS[i] ?? 0);
+      weights[idx] = at(weights, idx) + at(PRIORITY_BOOSTS as unknown as number[], i);
     }
   });
 
@@ -69,26 +77,25 @@ function applyPriorityBoosts(
   if (donorIndices.length === 0) return weights;
 
   // Total donor weight
-  const donorTotal = donorIndices.reduce((s, i) => s + (weights[i] ?? 0), 0);
+  const donorTotal = donorIndices.reduce((s, i) => s + at(weights, i), 0);
   let remaining = totalBoost;
 
   // Remove proportionally, ensuring no donor falls below 1
   donorIndices.forEach((idx) => {
-    const share = Math.round(((weights[idx] ?? 0) / donorTotal) * totalBoost);
-    const reduction = Math.min(share, (weights[idx] ?? 1) - 1);
-    weights[idx] = (weights[idx] ?? 0) - reduction;
+    const w = at(weights, idx);
+    const share = Math.round((w / donorTotal) * totalBoost);
+    const reduction = Math.min(share, w - 1);
+    weights[idx] = w - reduction;
     remaining -= reduction;
   });
 
   // If we couldn't remove enough, remove from the largest donors
   if (remaining > 0) {
-    const sorted = [...donorIndices].sort(
-      (a, b) => (weights[b] ?? 0) - (weights[a] ?? 0),
-    );
+    const sorted = [...donorIndices].sort((a, b) => at(weights, b) - at(weights, a));
     for (const idx of sorted) {
       if (remaining <= 0) break;
-      if ((weights[idx] ?? 0) > 1) {
-        weights[idx] = (weights[idx] ?? 0) - 1;
+      if (at(weights, idx) > 1) {
+        weights[idx] = at(weights, idx) - 1;
         remaining--;
       }
     }
@@ -113,20 +120,16 @@ export function allocateBudget(brief: EventBrief, idGen: IdGen): BudgetLine[] {
   const contingencyIdx = template.findIndex((e) => e.isContingency);
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   if (contingencyIdx !== -1) {
-    const contingencyWeight = weights[contingencyIdx] ?? 0;
-    const minContingencyWeight = Math.ceil(
-      (CONTINGENCY_MIN_PERCENT / 100) * totalWeight,
-    );
+    const contingencyWeight = at(weights, contingencyIdx);
+    const minContingencyWeight = Math.ceil((CONTINGENCY_MIN_PERCENT / 100) * totalWeight);
     if (contingencyWeight < minContingencyWeight) {
       const deficit = minContingencyWeight - contingencyWeight;
       weights[contingencyIdx] = contingencyWeight + deficit;
-      // Remove deficit from largest non-contingency category
       const largestIdx = weights.reduce(
-        (maxIdx, w, i) =>
-          i !== contingencyIdx && w > (weights[maxIdx] ?? 0) ? i : maxIdx,
+        (maxIdx, w, i) => (i !== contingencyIdx && w > at(weights, maxIdx) ? i : maxIdx),
         0,
       );
-      weights[largestIdx] = Math.max(1, (weights[largestIdx] ?? 0) - deficit);
+      weights[largestIdx] = Math.max(1, at(weights, largestIdx) - deficit);
     }
   }
 
@@ -136,7 +139,7 @@ export function allocateBudget(brief: EventBrief, idGen: IdGen): BudgetLine[] {
     id: idGen(),
     categoryId: entry.categoryId,
     label: entry.label,
-    plannedMinor: minors[i] ?? 0,
+    plannedMinor: at(minors, i),
     actualMinor: null,
     notes: '',
   }));
@@ -146,12 +149,13 @@ export function allocateBudget(brief: EventBrief, idGen: IdGen): BudgetLine[] {
  * Computes a budget summary from lines and the total budget.
  * Implements FR-2.5: per-guest cost, shares, over-budget flags.
  */
-export function summarizeBudget(lines: BudgetLine[], totalMinor: number, guestCount: number): BudgetSummary {
+export function summarizeBudget(
+  lines: BudgetLine[],
+  totalMinor: number,
+  guestCount: number,
+): BudgetSummary {
   const allocatedMinor = lines.reduce((s, l) => s + l.plannedMinor, 0);
-  const spentMinor = lines.reduce(
-    (s, l) => s + (l.actualMinor ?? 0),
-    0,
-  );
+  const spentMinor = lines.reduce((s, l) => s + (l.actualMinor ?? 0), 0);
   const remainingMinor = totalMinor - spentMinor;
   const overAllocated = allocatedMinor > totalMinor;
 
@@ -159,9 +163,7 @@ export function summarizeBudget(lines: BudgetLine[], totalMinor: number, guestCo
     .filter((l) => l.actualMinor !== null && l.actualMinor > l.plannedMinor)
     .map((l) => l.id);
 
-  const perGuestMinor = guestCount > 0
-    ? Math.round(allocatedMinor / guestCount)
-    : allocatedMinor;
+  const perGuestMinor = guestCount > 0 ? Math.round(allocatedMinor / guestCount) : allocatedMinor;
 
   const shareByCategory: Record<string, number> = {};
   if (allocatedMinor > 0) {

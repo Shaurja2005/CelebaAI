@@ -2,7 +2,7 @@
 
 import React from 'react';
 import styles from './EventWizard.module.css';
-import { VIBES, DIETARY_OPTIONS, type FormState } from './wizard-types';
+import { VIBES, DIETARY_OPTIONS, getPriorityOptions, type FormState } from './wizard-types';
 
 export function Step3({
   form,
@@ -13,11 +13,24 @@ export function Step3({
   uid: string;
   update: <K extends keyof FormState>(k: K, v: FormState[K]) => void;
 }): React.JSX.Element {
+  const priorityOptions = getPriorityOptions(form.eventType);
+
   function toggleVibe(tag: string): void {
     const next = form.vibe.includes(tag)
       ? form.vibe.filter((v) => v !== tag)
-      : form.vibe.length < 5 ? [...form.vibe, tag] : form.vibe;
+      : form.vibe.length < 5
+        ? [...form.vibe, tag]
+        : form.vibe;
     update('vibe', next);
+  }
+
+  function togglePriority(catId: string): void {
+    const next = form.priorities.includes(catId)
+      ? form.priorities.filter((p) => p !== catId)
+      : form.priorities.length < 3
+        ? [...form.priorities, catId]
+        : form.priorities;
+    update('priorities', next);
   }
 
   function toggleDietary(tag: string): void {
@@ -30,6 +43,30 @@ export function Step3({
   return (
     <div className={styles.step}>
       <h2 className={styles.stepTitle}>Style & requirements</h2>
+
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.legend}>
+          Top budget priorities <span className="ai-label">(optional, pick up to 3)</span>
+        </legend>
+        <div className={styles.tagGrid} role="group">
+          {priorityOptions.map((opt) => {
+            const selected = form.priorities.includes(opt.id);
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="checkbox"
+                aria-checked={selected}
+                className={`${styles.tag} ${selected ? styles.tagSelected : ''}`}
+                onClick={() => togglePriority(opt.id)}
+                disabled={!selected && form.priorities.length >= 3}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>
@@ -56,7 +93,9 @@ export function Step3({
       </fieldset>
 
       <div className="field">
-        <label htmlFor={`${uid}-style`} className="label">Style notes (optional)</label>
+        <label htmlFor={`${uid}-style`} className="label">
+          Style notes (optional)
+        </label>
         <textarea
           id={`${uid}-style`}
           className="textarea"
@@ -67,7 +106,9 @@ export function Step3({
           aria-describedby={`${uid}-style-hint`}
           placeholder="Describe any specific themes, inspirations, or must-have elements..."
         />
-        <span id={`${uid}-style-hint`} className="ai-label">{form.styleNotes.length}/300 characters</span>
+        <span id={`${uid}-style-hint`} className="ai-label">
+          {form.styleNotes.length}/300 characters
+        </span>
       </div>
 
       <fieldset className={styles.fieldset}>
@@ -118,7 +159,9 @@ export function Step3({
       </fieldset>
 
       <div className="field">
-        <label htmlFor={`${uid}-cnotes`} className="label">Additional notes (optional)</label>
+        <label htmlFor={`${uid}-cnotes`} className="label">
+          Additional notes (optional)
+        </label>
         <textarea
           id={`${uid}-cnotes`}
           className="textarea"

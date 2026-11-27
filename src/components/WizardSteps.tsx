@@ -3,11 +3,7 @@
 import React from 'react';
 import type { CurrencyCode } from '@/lib/domain/types';
 import styles from './EventWizard.module.css';
-import {
-  EVENT_TYPES,
-  CURRENCIES,
-  type FormState,
-} from './wizard-types';
+import { EVENT_TYPES, CURRENCIES, type FormState } from './wizard-types';
 
 export function Step1({
   form,
@@ -26,7 +22,10 @@ export function Step1({
 
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>
-          Event type <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>*</span>
+          Event type{' '}
+          <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>
+            *
+          </span>
         </legend>
         <div className={styles.eventTypeGrid}>
           {EVENT_TYPES.map((et) => (
@@ -44,7 +43,9 @@ export function Step1({
                 onChange={() => update('eventType', et.value)}
                 className="sr-only"
               />
-              <span className={styles.eventTypeEmoji} aria-hidden="true">{et.emoji}</span>
+              <span className={styles.eventTypeEmoji} aria-hidden="true">
+                {et.emoji}
+              </span>
               <span className={styles.eventTypeLabel}>{et.label}</span>
               <span className={styles.eventTypeDesc}>{et.desc}</span>
             </label>
@@ -54,7 +55,10 @@ export function Step1({
 
       <div className="field">
         <label htmlFor={`${uid}-title`} className="label">
-          Event title <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>*</span>
+          Event title{' '}
+          <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>
+            *
+          </span>
         </label>
         <input
           id={`${uid}-title`}
@@ -69,14 +73,19 @@ export function Step1({
           required
         />
         {errors['title'] && (
-          <span id={`${uid}-title-err`} className="field-error" role="alert">{errors['title']}</span>
+          <span id={`${uid}-title-err`} className="field-error" role="alert">
+            {errors['title']}
+          </span>
         )}
       </div>
 
       <div className="grid-2">
         <div className="field">
           <label htmlFor={`${uid}-date`} className="label">
-            Event date <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>*</span>
+            Event date{' '}
+            <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>
+              *
+            </span>
           </label>
           <input
             id={`${uid}-date`}
@@ -89,13 +98,18 @@ export function Step1({
             required
           />
           {errors['eventDate'] && (
-            <span id={`${uid}-date-err`} className="field-error" role="alert">{errors['eventDate']}</span>
+            <span id={`${uid}-date-err`} className="field-error" role="alert">
+              {errors['eventDate']}
+            </span>
           )}
         </div>
 
         <div className="field">
           <label htmlFor={`${uid}-location`} className="label">
-            Location / City <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>*</span>
+            Location / City{' '}
+            <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>
+              *
+            </span>
           </label>
           <input
             id={`${uid}-location`}
@@ -110,7 +124,9 @@ export function Step1({
             required
           />
           {errors['location'] && (
-            <span id={`${uid}-location-err`} className="field-error" role="alert">{errors['location']}</span>
+            <span id={`${uid}-location-err`} className="field-error" role="alert">
+              {errors['location']}
+            </span>
           )}
         </div>
       </div>
@@ -138,7 +154,10 @@ export function Step2({
       <div className="grid-2">
         <div className="field">
           <label htmlFor={`${uid}-guests`} className="label">
-            Expected guests <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>*</span>
+            Expected guests{' '}
+            <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>
+              *
+            </span>
           </label>
           <input
             id={`${uid}-guests`}
@@ -152,14 +171,20 @@ export function Step2({
             aria-describedby={errors['guestCount'] ? `${uid}-guests-err` : `${uid}-guests-hint`}
             required
           />
-          <span id={`${uid}-guests-hint`} className="ai-label">1–5,000 guests</span>
+          <span id={`${uid}-guests-hint`} className="ai-label">
+            1–5,000 guests
+          </span>
           {errors['guestCount'] && (
-            <span id={`${uid}-guests-err`} className="field-error" role="alert">{errors['guestCount']}</span>
+            <span id={`${uid}-guests-err`} className="field-error" role="alert">
+              {errors['guestCount']}
+            </span>
           )}
         </div>
 
         <div className="field">
-          <label htmlFor={`${uid}-currency`} className="label">Currency</label>
+          <label htmlFor={`${uid}-currency`} className="label">
+            Currency
+          </label>
           <select
             id={`${uid}-currency`}
             className="select"
@@ -167,7 +192,9 @@ export function Step2({
             onChange={(e) => update('currency', e.target.value as CurrencyCode)}
           >
             {CURRENCIES.map((c) => (
-              <option key={c.value} value={c.value}>{c.symbol} — {c.label}</option>
+              <option key={c.value} value={c.value}>
+                {c.symbol} — {c.label}
+              </option>
             ))}
           </select>
         </div>
@@ -175,7 +202,10 @@ export function Step2({
 
       <div className="field">
         <label htmlFor={`${uid}-budget`} className="label">
-          Total budget ({selectedCurrency?.symbol ?? form.currency}) <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>*</span>
+          Total budget ({selectedCurrency?.symbol ?? form.currency}){' '}
+          <span aria-hidden="true" style={{ color: 'var(--color-error)' }}>
+            *
+          </span>
         </label>
         <input
           id={`${uid}-budget`}
@@ -193,7 +223,9 @@ export function Step2({
           We&apos;ll split this across all categories. You can adjust later.
         </span>
         {errors['totalBudgetMajor'] && (
-          <span id={`${uid}-budget-err`} className="field-error" role="alert">{errors['totalBudgetMajor']}</span>
+          <span id={`${uid}-budget-err`} className="field-error" role="alert">
+            {errors['totalBudgetMajor']}
+          </span>
         )}
       </div>
 
@@ -218,7 +250,9 @@ export function Step2({
 
       {form.eventType === 'birthday' && (
         <div className="field">
-          <label htmlFor={`${uid}-age`} className="label">Honoree&apos;s age (optional)</label>
+          <label htmlFor={`${uid}-age`} className="label">
+            Honoree&apos;s age (optional)
+          </label>
           <input
             id={`${uid}-age`}
             type="number"
@@ -230,9 +264,13 @@ export function Step2({
             aria-invalid={!!errors['honoreeAge']}
             aria-describedby={errors['honoreeAge'] ? `${uid}-age-err` : `${uid}-age-hint`}
           />
-          <span id={`${uid}-age-hint`} className="ai-label">Helps AI tailor ideas for the birthday person</span>
+          <span id={`${uid}-age-hint`} className="ai-label">
+            Helps AI tailor ideas for the birthday person
+          </span>
           {errors['honoreeAge'] && (
-            <span id={`${uid}-age-err`} className="field-error" role="alert">{errors['honoreeAge']}</span>
+            <span id={`${uid}-age-err`} className="field-error" role="alert">
+              {errors['honoreeAge']}
+            </span>
           )}
         </div>
       )}

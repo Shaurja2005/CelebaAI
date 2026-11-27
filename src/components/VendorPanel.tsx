@@ -34,14 +34,16 @@ export function VendorPanel(): React.JSX.Element {
     <section aria-labelledby="vendors-heading">
       <div className="section-header">
         <h2 id="vendors-heading">Vendor Checklist</h2>
-        <span className="badge badge-neutral">{booked}/{total} booked</span>
+        <span className="badge badge-neutral">
+          {booked}/{total} booked
+        </span>
       </div>
 
       <div className="alert alert-info" style={{ marginBottom: 'var(--space-6)' }}>
         <span aria-hidden="true">ℹ️</span>
         <span>
-          These are category checklists to guide your vendor search — not endorsements of specific businesses.
-          Always verify credentials, insurance, and references independently.
+          These are category checklists to guide your vendor search — not endorsements of specific
+          businesses. Always verify credentials, insurance, and references independently.
         </span>
       </div>
 
@@ -54,7 +56,10 @@ export function VendorPanel(): React.JSX.Element {
   );
 }
 
-function VendorCard({ vendor, dispatch }: {
+function VendorCard({
+  vendor,
+  dispatch,
+}: {
   vendor: VendorCategory;
   dispatch: ReturnType<typeof usePlan>['dispatch'];
 }): React.JSX.Element {
@@ -79,20 +84,50 @@ function VendorCard({ vendor, dispatch }: {
   return (
     <div className="card" style={{ borderLeft: `4px solid ${STATUS_COLORS[vendor.status]}` }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 'var(--space-4)',
+          flexWrap: 'wrap',
+        }}
+      >
         <div>
-          <h3 style={{ fontSize: 'var(--font-size-lg)', marginBottom: 'var(--space-2)' }}>{vendor.label}</h3>
-          <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', alignItems: 'center' }}>
+          <h3 style={{ fontSize: 'var(--font-size-lg)', marginBottom: 'var(--space-2)' }}>
+            {vendor.label}
+          </h3>
+          <div
+            style={{
+              display: 'flex',
+              gap: 'var(--space-3)',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+            }}
+          >
             {/* Status selector */}
             <select
               className="select"
-              style={{ width: 'auto', minHeight: '34px', padding: 'var(--space-1) var(--space-3)', fontSize: 'var(--font-size-sm)' }}
+              style={{
+                width: 'auto',
+                minHeight: '34px',
+                padding: 'var(--space-1) var(--space-3)',
+                fontSize: 'var(--font-size-sm)',
+              }}
               value={vendor.status}
-              onChange={(e) => dispatch({ type: 'TOGGLE_VENDOR_STATUS', id: vendor.id, status: e.target.value as VendorCategory['status'] })}
+              onChange={(e) =>
+                dispatch({
+                  type: 'TOGGLE_VENDOR_STATUS',
+                  id: vendor.id,
+                  status: e.target.value as VendorCategory['status'],
+                })
+              }
               aria-label={`Status for ${vendor.label}`}
             >
               {(Object.keys(STATUS_LABELS) as VendorCategory['status'][]).map((s) => (
-                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s]}
+                </option>
               ))}
             </select>
 
@@ -102,13 +137,22 @@ function VendorCard({ vendor, dispatch }: {
                 <input
                   type="date"
                   className="input"
-                  style={{ width: '160px', minHeight: '34px', padding: 'var(--space-1) var(--space-2)', fontSize: 'var(--font-size-sm)' }}
+                  style={{
+                    width: '160px',
+                    minHeight: '34px',
+                    padding: 'var(--space-1) var(--space-2)',
+                    fontSize: 'var(--font-size-sm)',
+                  }}
                   value={depositInput}
                   onChange={(e) => setDepositInput(e.target.value)}
                   aria-label={`Deposit due date for ${vendor.label}`}
                 />
-                <button className="btn btn-primary btn-sm" onClick={saveDeposit}>Save</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setEditingDeposit(false)}>×</button>
+                <button className="btn btn-primary btn-sm" onClick={saveDeposit}>
+                  Save
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setEditingDeposit(false)}>
+                  ×
+                </button>
               </span>
             ) : (
               <button
@@ -116,13 +160,16 @@ function VendorCard({ vendor, dispatch }: {
                 onClick={() => setEditingDeposit(true)}
                 aria-label={`Set deposit due date for ${vendor.label}`}
               >
-                💰 {vendor.depositDueDate
+                💰{' '}
+                {vendor.depositDueDate
                   ? `Deposit: ${new Date(vendor.depositDueDate + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
                   : '+ Deposit date'}
               </button>
             )}
 
-            <span className="badge badge-neutral">{checkedCount}/{vendor.contractChecks.length} checks</span>
+            <span className="badge badge-neutral">
+              {checkedCount}/{vendor.contractChecks.length} checks
+            </span>
           </div>
         </div>
 
@@ -138,15 +185,47 @@ function VendorCard({ vendor, dispatch }: {
 
       {/* Expanded detail */}
       {expanded && (
-        <div id={`vendor-detail-${vendor.id}`} style={{ marginTop: 'var(--space-6)', display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
+        <div
+          id={`vendor-detail-${vendor.id}`}
+          style={{
+            marginTop: 'var(--space-6)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--space-6)',
+          }}
+        >
           {/* Questions */}
           <div>
-            <h4 style={{ fontSize: 'var(--font-size-sm)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)' }}>
+            <h4
+              style={{
+                fontSize: 'var(--font-size-sm)',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--color-text-muted)',
+                marginBottom: 'var(--space-3)',
+              }}
+            >
               Questions to ask
             </h4>
-            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            <ul
+              style={{
+                listStyle: 'none',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 'var(--space-2)',
+              }}
+            >
               {vendor.questions.map((q, i) => (
-                <li key={i} style={{ fontSize: 'var(--font-size-sm)', padding: 'var(--space-2) var(--space-3)', background: 'var(--color-bg-subtle)', borderRadius: 'var(--radius-sm)' }}>
+                <li
+                  key={i}
+                  style={{
+                    fontSize: 'var(--font-size-sm)',
+                    padding: 'var(--space-2) var(--space-3)',
+                    background: 'var(--color-bg-subtle)',
+                    borderRadius: 'var(--radius-sm)',
+                  }}
+                >
                   {i + 1}. {q}
                 </li>
               ))}
@@ -155,10 +234,26 @@ function VendorCard({ vendor, dispatch }: {
 
           {/* Contract checks */}
           <div>
-            <h4 style={{ fontSize: 'var(--font-size-sm)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)' }}>
+            <h4
+              style={{
+                fontSize: 'var(--font-size-sm)',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--color-text-muted)',
+                marginBottom: 'var(--space-3)',
+              }}
+            >
               Contract checklist
             </h4>
-            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            <ul
+              style={{
+                listStyle: 'none',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 'var(--space-2)',
+              }}
+            >
               {vendor.contractChecks.map((check, i) => (
                 <li key={i}>
                   <label className="checkbox-label" htmlFor={`check-${vendor.id}-${i}`}>
@@ -167,9 +262,20 @@ function VendorCard({ vendor, dispatch }: {
                       type="checkbox"
                       className="checkbox"
                       checked={check.checked}
-                      onChange={() => dispatch({ type: 'TOGGLE_CONTRACT_CHECK', vendorId: vendor.id, checkIndex: i })}
+                      onChange={() =>
+                        dispatch({
+                          type: 'TOGGLE_CONTRACT_CHECK',
+                          vendorId: vendor.id,
+                          checkIndex: i,
+                        })
+                      }
                     />
-                    <span style={{ textDecoration: check.checked ? 'line-through' : 'none', color: check.checked ? 'var(--color-text-muted)' : 'var(--color-text)' }}>
+                    <span
+                      style={{
+                        textDecoration: check.checked ? 'line-through' : 'none',
+                        color: check.checked ? 'var(--color-text-muted)' : 'var(--color-text)',
+                      }}
+                    >
                       {check.text}
                     </span>
                   </label>
@@ -180,7 +286,16 @@ function VendorCard({ vendor, dispatch }: {
 
           {/* Notes */}
           <div>
-            <h4 style={{ fontSize: 'var(--font-size-sm)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)' }}>
+            <h4
+              style={{
+                fontSize: 'var(--font-size-sm)',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--color-text-muted)',
+                marginBottom: 'var(--space-3)',
+              }}
+            >
               Notes
             </h4>
             {editingNotes ? (
@@ -194,8 +309,12 @@ function VendorCard({ vendor, dispatch }: {
                   aria-label={`Notes for ${vendor.label}`}
                 />
                 <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                  <button className="btn btn-primary btn-sm" onClick={saveNotes}>Save</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setEditingNotes(false)}>Cancel</button>
+                  <button className="btn btn-primary btn-sm" onClick={saveNotes}>
+                    Save
+                  </button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setEditingNotes(false)}>
+                    Cancel
+                  </button>
                 </div>
               </div>
             ) : (

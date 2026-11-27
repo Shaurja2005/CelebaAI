@@ -46,11 +46,7 @@ export function fromMinor(minor: number, _currency: CurrencyCode): number {
  * Formats a minor-unit amount for display using Intl.NumberFormat.
  * Uses the browser/Node locale if none is provided.
  */
-export function formatMoney(
-  minor: number,
-  currency: CurrencyCode,
-  locale?: string,
-): string {
+export function formatMoney(minor: number, currency: CurrencyCode, locale?: string): string {
   const major = fromMinor(minor, currency);
   return new Intl.NumberFormat(locale ?? undefined, {
     style: 'currency',

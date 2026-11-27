@@ -3,30 +3,45 @@
  *
  * All data is validated with zod on read.
  * PLAN_MAX_BYTES guards against oversized reads.
- * Falls back gracefully: null on any error (missing/corrupt/oversized).
+ * Falls back gracefully on any error (missing/corrupt/oversized).
  */
 import type { Plan } from '@/lib/domain/types';
 import { PlanSchema } from '@/lib/domain/schemas';
 import { PLAN_STORAGE_KEY, PLAN_MAX_BYTES } from '@/lib/constants';
+
+export type LoadPlanResult =
+  { status: 'empty' } | { status: 'ok'; plan: Plan } | { status: 'corrupt' };
+
+/**
+ * Loads the plan from localStorage and distinguishes empty vs ok vs corrupt.
+ * Corrupt or oversized entries are discarded safely.
+ */
+export function loadPlanWithStatus(): LoadPlanResult {
+  if (typeof window === 'undefined') return { status: 'empty' };
+  try {
+    const raw = window.localStorage.getItem(PLAN_STORAGE_KEY);
+    if (!raw) return { status: 'empty' };
+    if (new TextEncoder().encode(raw).length > PLAN_MAX_BYTES) {
+      return { status: 'corrupt' };
+    }
+    const parsed: unknown = JSON.parse(raw);
+    const result = PlanSchema.safeParse(parsed);
+    if (!result.success) {
+      return { status: 'corrupt' };
+    }
+    return { status: 'ok', plan: result.data };
+  } catch {
+    return { status: 'corrupt' };
+  }
+}
 
 /**
  * Loads the plan from localStorage and validates with zod.
  * Returns null if missing, corrupt, oversized, or fails validation.
  */
 export function loadPlan(): Plan | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(PLAN_STORAGE_KEY);
-    if (!raw) return null;
-    if (new TextEncoder().encode(raw).length > PLAN_MAX_BYTES) {
-      return null;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    const result = PlanSchema.safeParse(parsed);
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
+  const res = loadPlanWithStatus();
+  return res.status === 'ok' ? res.plan : null;
 }
 
 /**

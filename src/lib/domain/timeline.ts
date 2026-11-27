@@ -22,9 +22,12 @@ type IdGen = () => string;
 /** Returns the timeline template for the given event type. */
 function getTemplate(eventType: EventBrief['eventType']): TimelineTemplate {
   switch (eventType) {
-    case 'wedding': return WEDDING_TIMELINE;
-    case 'birthday': return BIRTHDAY_TIMELINE;
-    case 'community': return COMMUNITY_TIMELINE;
+    case 'wedding':
+      return WEDDING_TIMELINE;
+    case 'birthday':
+      return BIRTHDAY_TIMELINE;
+    case 'community':
+      return COMMUNITY_TIMELINE;
   }
 }
 
@@ -84,7 +87,9 @@ export function generateTimeline(
 
   // Enforce strictly non-decreasing order for pre-event items
   // by adjusting ties to maintain at least 1-day spacing where possible
-  const preEvent = milestones.filter((m) => daysBetween(today, m.dueDate) >= 0 && m.dueDate <= brief.eventDate);
+  const preEvent = milestones.filter(
+    (m) => daysBetween(today, m.dueDate) >= 0 && m.dueDate <= brief.eventDate,
+  );
   let lastDue = today;
   for (const m of preEvent) {
     if (m.dueDate === brief.eventDate) {
@@ -106,8 +111,10 @@ export function generateTimeline(
     const bMs = parseISODate(b.dueDate);
     if (aMs !== bMs) return aMs - bMs;
     // template order as stable tie-break (index)
-    return template.entries.findIndex((e) => e.title === a.title) -
-      template.entries.findIndex((e) => e.title === b.title);
+    return (
+      template.entries.findIndex((e) => e.title === a.title) -
+      template.entries.findIndex((e) => e.title === b.title)
+    );
   });
 
   return { milestones: sorted, compressed };
@@ -131,9 +138,15 @@ export function isOverdue(milestone: Milestone, today: string): boolean {
 export function generateRunOfShow(brief: EventBrief, idGen: IdGen): RunOfShowItem[] {
   let template: typeof WEDDING_RUN_OF_SHOW;
   switch (brief.eventType) {
-    case 'wedding': template = WEDDING_RUN_OF_SHOW; break;
-    case 'birthday': template = BIRTHDAY_RUN_OF_SHOW; break;
-    case 'community': template = COMMUNITY_RUN_OF_SHOW; break;
+    case 'wedding':
+      template = WEDDING_RUN_OF_SHOW;
+      break;
+    case 'birthday':
+      template = BIRTHDAY_RUN_OF_SHOW;
+      break;
+    case 'community':
+      template = COMMUNITY_RUN_OF_SHOW;
+      break;
   }
   return template.map((entry) => ({
     id: idGen(),

@@ -35,9 +35,7 @@ export function buildDigest(plan: Plan, today: string): PlanDigest {
     .slice(0, MAX_UPCOMING)
     .map((m) => ({ title: m.title, dueDate: m.dueDate }));
 
-  const overdueCount = plan.timeline.filter(
-    (m) => !m.done && m.dueDate < today,
-  ).length;
+  const overdueCount = plan.timeline.filter((m) => !m.done && m.dueDate < today).length;
 
   // Count vendor statuses
   const vendorStatusCounts: Partial<Record<VendorStatus, number>> = {};

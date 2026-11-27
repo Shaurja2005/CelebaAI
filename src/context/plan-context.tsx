@@ -5,13 +5,7 @@
  */
 'use client';
 
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useReducer,
-  type Dispatch,
-} from 'react';
+import React, { createContext, useContext, useEffect, useReducer, type Dispatch } from 'react';
 import type {
   Plan,
   BudgetLine,
@@ -30,9 +24,14 @@ import { todayLocalISO } from '@/lib/domain/dates';
 export type PlanAction =
   | { type: 'LOAD'; plan: Plan }
   | { type: 'CLEAR' }
+  | { type: 'MARK_CORRUPT' }
+  | { type: 'DISMISS_CORRUPT' }
   | { type: 'UPDATE_BUDGET_LINE'; line: BudgetLine }
+  | { type: 'RESET_BUDGET'; lines: BudgetLine[] }
   | { type: 'TOGGLE_MILESTONE'; id: string }
   | { type: 'ADD_MILESTONE'; milestone: Milestone }
+  | { type: 'UPDATE_MILESTONE'; id: string; title: string; dueDate: string }
+  | { type: 'DELETE_MILESTONE'; id: string }
   | { type: 'TOGGLE_VENDOR_STATUS'; id: string; status: VendorCategory['status'] }
   | { type: 'TOGGLE_CONTRACT_CHECK'; vendorId: string; checkIndex: number }
   | { type: 'SET_DEPOSIT_DUE_DATE'; vendorId: string; date: string | null }
@@ -51,9 +50,7 @@ function updateMilestones(plan: Plan, action: PlanAction): Plan {
     case 'TOGGLE_MILESTONE':
       return {
         ...plan,
-        timeline: plan.timeline.map((m) =>
-          m.id === action.id ? { ...m, done: !m.done } : m,
-        ),
+        timeline: plan.timeline.map((m) => (m.id === action.id ? { ...m, done: !m.done } : m)),
       };
     case 'ADD_MILESTONE':
       return {
@@ -61,6 +58,20 @@ function updateMilestones(plan: Plan, action: PlanAction): Plan {
         timeline: [...plan.timeline, action.milestone].sort((a, b) =>
           a.dueDate.localeCompare(b.dueDate),
         ),
+      };
+    case 'UPDATE_MILESTONE':
+      return {
+        ...plan,
+        timeline: plan.timeline
+          .map((m) =>
+            m.id === action.id ? { ...m, title: action.title, dueDate: action.dueDate } : m,
+          )
+          .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+      };
+    case 'DELETE_MILESTONE':
+      return {
+        ...plan,
+        timeline: plan.timeline.filter((m) => m.id !== action.id),
       };
     case 'SET_MILESTONE_OWNER':
       return {
@@ -130,7 +141,8 @@ function updateContent(plan: Plan, action: PlanAction): Plan {
   }
 }
 
-function planReducer(state: Plan | null, action: PlanAction): Plan | null {
+/** Pure plan state reducer (exported for unit testing). */
+export function planReducer(state: Plan | null, action: PlanAction): Plan | null {
   if (action.type === 'LOAD') return action.plan;
   if (action.type === 'CLEAR') return null;
   if (!state) return null;
@@ -141,6 +153,13 @@ function planReducer(state: Plan | null, action: PlanAction): Plan | null {
     return {
       ...next,
       budget: next.budget.map((l) => (l.id === action.line.id ? action.line : l)),
+    };
+  }
+
+  if (action.type === 'RESET_BUDGET') {
+    return {
+      ...next,
+      budget: action.lines,
     };
   }
 
@@ -159,22 +178,40 @@ function planReducer(state: Plan | null, action: PlanAction): Plan | null {
 
 interface PlanContextValue {
   plan: Plan | null;
+  corruptStorage: boolean;
   dispatch: Dispatch<PlanAction>;
   today: string;
 }
 
 const PlanContext = createContext<PlanContextValue | null>(null);
 
+interface ContextState {
+  plan: Plan | null;
+  corruptStorage: boolean;
+}
+
+function contextReducer(state: ContextState, action: PlanAction): ContextState {
+  if (action.type === 'MARK_CORRUPT') return { ...state, corruptStorage: true };
+  if (action.type === 'DISMISS_CORRUPT') return { ...state, corruptStorage: false };
+  if (action.type === 'LOAD') return { plan: action.plan, corruptStorage: false };
+  return { ...state, plan: planReducer(state.plan, action) };
+}
+
 export function PlanProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
-  const [plan, dispatch] = useReducer(planReducer, null);
+  const [state, dispatch] = useReducer(contextReducer, { plan: null, corruptStorage: false });
   const today = todayLocalISO(new Date());
 
   // Persist to localStorage on every plan change
   useEffect(() => {
-    if (plan) savePlan(plan);
-  }, [plan]);
+    if (state.plan) savePlan(state.plan);
+  }, [state.plan]);
 
-  const contextValue: PlanContextValue = { plan, dispatch, today };
+  const contextValue: PlanContextValue = {
+    plan: state.plan,
+    corruptStorage: state.corruptStorage,
+    dispatch,
+    today,
+  };
 
   return <PlanContext.Provider value={contextValue}>{children}</PlanContext.Provider>;
 }

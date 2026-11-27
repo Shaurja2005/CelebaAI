@@ -1,21 +1,29 @@
 /**
- * Main application page — home/landing + plan view.
+ * Main application page — home/landing + plan dashboard.
  * Renders the wizard if no plan exists; renders the tabbed plan view when a plan is loaded.
- * Loads plan from localStorage on mount.
+ * Loads plan from localStorage on mount with corrupt-data notice support.
  */
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import type { EventBrief } from '@/lib/domain/types';
 import { usePlan } from '@/context/plan-context';
-import { loadPlan, clearPlan, exportPlanJson, importPlanFromFile } from '@/lib/storage/plan-storage';
+import {
+  loadPlanWithStatus,
+  clearPlan,
+  exportPlanJson,
+  importPlanFromFile,
+} from '@/lib/storage/plan-storage';
 import { createPlan } from '@/lib/domain/plan';
-import { EventWizard } from '@/components/EventWizard';
+import { daysBetween, todayLocalISO } from '@/lib/domain/dates';
+import { LandingSection } from '@/components/LandingSection';
 import { BudgetPanel } from '@/components/BudgetPanel';
 import { TimelinePanel } from '@/components/TimelinePanel';
 import { VendorPanel } from '@/components/VendorPanel';
 import { IdeasPanel } from '@/components/IdeasPanel';
 import { AssistantPanel } from '@/components/AssistantPanel';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { APP_NAME } from '@/lib/constants';
 import styles from './page.module.css';
 
@@ -35,43 +43,53 @@ function idGen(): string {
 
 const emptySubscribe = () => () => {};
 function useHydrated(): boolean {
-  return React.useSyncExternalStore(emptySubscribe, () => true, () => false);
+  return React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 }
 
 export default function HomePage(): React.JSX.Element {
-  const { plan, dispatch } = usePlan();
+  const { plan, corruptStorage, dispatch } = usePlan();
   const [activeTab, setActiveTab] = useState<Tab>('budget');
+  const [importError, setImportError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const hydrated = useHydrated();
   const importRef = React.useRef<HTMLInputElement>(null);
 
   // Load plan from localStorage on first render
   useEffect(() => {
-    const saved = loadPlan();
-    if (saved) dispatch({ type: 'LOAD', plan: saved });
+    const res = loadPlanWithStatus();
+    if (res.status === 'ok') {
+      dispatch({ type: 'LOAD', plan: res.plan });
+    } else if (res.status === 'corrupt') {
+      dispatch({ type: 'MARK_CORRUPT' });
+    }
   }, [dispatch]);
 
   function handleWizardComplete(brief: EventBrief): void {
     const newPlan = createPlan(brief, new Date(), idGen);
     dispatch({ type: 'LOAD', plan: newPlan });
     setActiveTab('budget');
-    // Scroll to top
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function handleReset(): void {
-    if (!window.confirm('Start over? This will clear your current plan.')) return;
+  function handleConfirmClear(): void {
     clearPlan();
     dispatch({ type: 'CLEAR' });
+    setConfirmClear(false);
   }
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = e.target.files?.[0];
     if (!file) return;
+    setImportError(null);
     const imported = await importPlanFromFile(file);
     if (imported) {
       dispatch({ type: 'LOAD', plan: imported });
     } else {
-      window.alert('Could not import this file. Please make sure it is a valid Jashn plan JSON file.');
+      setImportError('Could not import this file. Please select a valid Jashn plan JSON file.');
     }
     if (importRef.current) importRef.current.value = '';
   }
@@ -79,33 +97,70 @@ export default function HomePage(): React.JSX.Element {
   if (!hydrated) {
     return (
       <div className={styles.loading} aria-busy="true">
-        <span className="spinner" aria-hidden="true" style={{ width: '40px', height: '40px', borderWidth: '3px' }} />
+        <span
+          className="spinner"
+          aria-hidden="true"
+          style={{ width: '40px', height: '40px', borderWidth: '3px' }}
+        />
         <p className="sr-only">Loading…</p>
       </div>
     );
   }
 
+  const daysLeft = plan ? daysBetween(todayLocalISO(new Date()), plan.brief.eventDate) : 0;
+  const pinnedIdeas = plan ? plan.ideas.filter((i) => plan.pinnedIdeaIds.includes(i.id)) : [];
+
   return (
     <>
-      {/* Navigation header */}
       <header className={styles.header}>
-        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '64px' }}>
+        <div
+          className="container"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            height: '64px',
+            gap: 'var(--space-3)',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-            <span style={{ fontSize: '1.5rem' }} aria-hidden="true">🎉</span>
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--font-size-xl)', color: 'var(--color-primary)' }}>
+            <span style={{ fontSize: '1.5rem' }} aria-hidden="true">
+              🎉
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 700,
+                fontSize: 'var(--font-size-xl)',
+                color: 'var(--color-primary)',
+              }}
+            >
               {APP_NAME}
             </span>
           </div>
           {plan && (
-            <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-              <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {plan.brief.title}
-              </span>
-              <button className="btn btn-ghost btn-sm" onClick={() => exportPlanJson(plan)} aria-label="Export plan as JSON">
-                ⬇ Export
+            <div
+              style={{
+                display: 'flex',
+                gap: 'var(--space-2)',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+              }}
+            >
+              <Link href="/plan/print" className="btn btn-ghost btn-sm">
+                <span aria-hidden="true">🖨 </span>Print<span className="sr-only"> plan</span>
+              </Link>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => exportPlanJson(plan)}
+              >
+                <span aria-hidden="true">⬇ </span>Export
+                <span className="sr-only"> plan as JSON</span>
               </button>
               <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>
-                ⬆ Import
+                <span aria-hidden="true">⬆ </span>Import
+                <span className="sr-only"> plan from JSON file</span>
                 <input
                   ref={importRef}
                   type="file"
@@ -115,77 +170,132 @@ export default function HomePage(): React.JSX.Element {
                   aria-label="Import plan from JSON file"
                 />
               </label>
-              <button className="btn btn-ghost btn-sm" onClick={handleReset} aria-label="Start over with a new plan">
-                ✕ New Plan
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setConfirmClear(true)}
+              >
+                <span aria-hidden="true">✕ </span>Clear Data
+                <span className="sr-only"> and start over</span>
               </button>
             </div>
           )}
         </div>
       </header>
 
+      <div className="container">
+        {corruptStorage && (
+          <div className="alert alert-warning" role="alert" style={{ marginTop: 'var(--space-4)' }}>
+            <span aria-hidden="true">⚠️</span>
+            <span style={{ flex: 1 }}>
+              Saved plan data in browser storage was unreadable and has been cleared safely.
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                clearPlan();
+                dispatch({ type: 'DISMISS_CORRUPT' });
+              }}
+              aria-label="Dismiss storage notice"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {importError && (
+          <div className="alert alert-error" role="alert" style={{ marginTop: 'var(--space-4)' }}>
+            <span aria-hidden="true">⚠️</span>
+            <span style={{ flex: 1 }}>{importError}</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setImportError(null)}
+              aria-label="Dismiss import error"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
+
       {!plan ? (
-        /* ── Landing / Wizard ── */
-        <div className={styles.landingWrap}>
-          {/* Hero */}
-          <div className={`${styles.hero} hero-gradient`}>
-            <div className="container" style={{ textAlign: 'center', color: 'white', padding: 'var(--space-16) var(--space-4)' }}>
-              <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(2rem, 5vw, 3.5rem)', marginBottom: 'var(--space-4)', lineHeight: 1.15 }}>
-                Plan Your Perfect Celebration
-              </h1>
-              <p style={{ fontSize: 'var(--font-size-lg)', opacity: 0.9, maxWidth: '600px', margin: '0 auto var(--space-8)', lineHeight: 'var(--line-height-relaxed)' }}>
-                Weddings, birthdays, community events — {APP_NAME} gives you AI-powered ideas, smart budget tracking,
-                automated timelines and vendor checklists. All in one place.
-              </p>
-              <div style={{ display: 'flex', gap: 'var(--space-4)', justifyContent: 'center', flexWrap: 'wrap' }}>
-                {['Budget tracker', 'Timeline planner', 'Vendor checklists', 'AI ideas'].map((feat) => (
-                  <span key={feat} className="badge" style={{ background: 'rgba(255,255,255,0.2)', color: 'white', fontSize: 'var(--font-size-sm)', padding: 'var(--space-2) var(--space-5)' }}>
-                    ✓ {feat}
+        <LandingSection onComplete={handleWizardComplete} onImport={handleImport} />
+      ) : (
+        <div
+          className="container"
+          style={{ paddingTop: 'var(--space-8)', paddingBottom: 'var(--space-16)' }}
+        >
+          {/* Event summary bar */}
+          <div
+            className="card"
+            style={{
+              marginBottom: 'var(--space-6)',
+              background:
+                'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)',
+              color: 'white',
+              border: 'none',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 'var(--space-4)',
+              }}
+            >
+              <div>
+                <h1
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: 'var(--font-size-2xl)',
+                    color: 'white',
+                    marginBottom: 'var(--space-1)',
+                  }}
+                >
+                  {plan.brief.title}
+                </h1>
+                <p style={{ opacity: 0.9, fontSize: 'var(--font-size-sm)' }}>
+                  {plan.brief.eventType.charAt(0).toUpperCase() + plan.brief.eventType.slice(1)} ·{' '}
+                  {plan.brief.location} ·{' '}
+                  {new Date(plan.brief.eventDate + 'T00:00:00Z').toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}{' '}
+                  · {plan.brief.guestCount.toLocaleString('en-IN')} guests
+                </p>
+              </div>
+              <span
+                className="badge"
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  color: 'white',
+                  fontSize: 'var(--font-size-sm)',
+                  padding: 'var(--space-2) var(--space-4)',
+                }}
+              >
+                {daysLeft >= 0 ? `${daysLeft} days to go` : 'Event completed'}
+              </span>
+            </div>
+          </div>
+
+          {pinnedIdeas.length > 0 && (
+            <div className="card" style={{ marginBottom: 'var(--space-6)' }}>
+              <h2 style={{ fontSize: 'var(--font-size-base)', marginBottom: 'var(--space-3)' }}>
+                📌 Pinned Ideas ({pinnedIdeas.length})
+              </h2>
+              <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                {pinnedIdeas.map((idea) => (
+                  <span key={idea.id} className="badge badge-neutral">
+                    {idea.title} ({idea.costTier})
                   </span>
                 ))}
               </div>
             </div>
-          </div>
-
-          {/* Wizard card */}
-          <div className="container" style={{ marginTop: '-var(--space-8)', paddingBottom: 'var(--space-16)' }}>
-            <div className="card" style={{ boxShadow: 'var(--shadow-xl)', marginTop: '-32px' }}>
-              <EventWizard onComplete={handleWizardComplete} />
-            </div>
-          </div>
-
-          {/* Import option */}
-          <div style={{ textAlign: 'center', paddingBottom: 'var(--space-10)' }}>
-            <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>
-              📁 Import existing plan
-              <input
-                type="file"
-                accept="application/json,.json"
-                className="sr-only"
-                onChange={(e) => void handleImport(e)}
-                aria-label="Import existing plan from JSON file"
-              />
-            </label>
-          </div>
-        </div>
-      ) : (
-        /* ── Plan view with tabs ── */
-        <div className="container" style={{ paddingTop: 'var(--space-8)', paddingBottom: 'var(--space-16)' }}>
-          {/* Event summary bar */}
-          <div className="card" style={{ marginBottom: 'var(--space-8)', background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)', color: 'white', border: 'none' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
-              <div>
-                <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--font-size-2xl)', color: 'white', marginBottom: 'var(--space-1)' }}>
-                  {plan.brief.title}
-                </h1>
-                <p style={{ opacity: 0.85, fontSize: 'var(--font-size-sm)' }}>
-                  {plan.brief.eventType.charAt(0).toUpperCase() + plan.brief.eventType.slice(1)} ·{' '}
-                  {plan.brief.location} ·{' '}
-                  {new Date(plan.brief.eventDate + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} ·{' '}
-                  {plan.brief.guestCount.toLocaleString('en-IN')} guests
-                </p>
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Tabs */}
           <nav aria-label="Plan sections">
@@ -193,6 +303,7 @@ export default function HomePage(): React.JSX.Element {
               {TABS.map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
                   role="tab"
                   className="tab"
                   aria-selected={activeTab === tab.id}
@@ -232,13 +343,31 @@ export default function HomePage(): React.JSX.Element {
       )}
 
       <footer className={styles.footer}>
-        <div className="container" style={{ textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)' }}>
+        <div
+          className="container"
+          style={{
+            textAlign: 'center',
+            color: 'var(--color-text-muted)',
+            fontSize: 'var(--font-size-xs)',
+          }}
+        >
           <p>
-            {APP_NAME} · AI-generated content is labelled as such and should be verified independently ·{' '}
-            <span aria-label="not financial or legal advice">Not financial or legal advice</span>
+            {APP_NAME} · Privacy: your plan stays in your browser; only your brief (excluding event
+            title) and chat messages are sent to Google Gemini when AI features are used ·{' '}
+            <span>Not financial, legal, or safety advice</span>
           </p>
         </div>
       </footer>
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear your saved plan?"
+        message="This removes your current event plan from browser storage. Export JSON first if you want a backup."
+        confirmLabel="Clear my data"
+        danger
+        onConfirm={handleConfirmClear}
+        onCancel={() => setConfirmClear(false)}
+      />
     </>
   );
 }

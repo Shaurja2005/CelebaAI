@@ -12,16 +12,7 @@ import { PLAN_SCHEMA_VERSION } from '../constants';
 
 export const EventTypeSchema = z.enum(['wedding', 'birthday', 'community']);
 
-export const CurrencyCodeSchema = z.enum([
-  'INR',
-  'USD',
-  'EUR',
-  'GBP',
-  'AUD',
-  'CAD',
-  'SGD',
-  'AED',
-]);
+export const CurrencyCodeSchema = z.enum(['INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD', 'AED']);
 
 export const VenueTypeSchema = z.enum(['indoor', 'outdoor', 'either']);
 
@@ -59,13 +50,7 @@ export const MilestonePhaseSchema = z.enum([
   'wrapup',
 ]);
 
-export const VendorStatusSchema = z.enum([
-  'todo',
-  'researching',
-  'contacted',
-  'booked',
-  'paid',
-]);
+export const VendorStatusSchema = z.enum(['todo', 'researching', 'contacted', 'booked', 'paid']);
 
 export const IdeaCategorySchema = z.enum([
   'theme',
@@ -287,7 +272,10 @@ export const VendorCategorySchema = z
     status: VendorStatusSchema,
     questions: z.array(z.string().min(1).max(400)),
     contractChecks: z.array(ContractCheckSchema),
-    depositDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+    depositDueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
     notes: z.string().max(300),
   })
   .strict();
@@ -377,33 +365,32 @@ export const AssistResponseSchema = z
 // Plan digest (sent to assistant)
 // ─────────────────────────────────────────────
 
-export const PlanDigestSchema = z
-  .object({
-    eventType: EventTypeSchema,
-    daysToEvent: z.number().int(),
-    guestCount: z.number().int().positive(),
-    currency: CurrencyCodeSchema,
-    totalBudgetMinor: z.number().int().positive(),
-    budget: z.array(
-      z
-        .object({
-          categoryId: BudgetCategoryIdSchema,
-          plannedMinor: z.number().int().min(0),
-          actualMinor: z.number().int().min(0).nullable(),
-        })
-        .strict(),
-    ),
-    upcoming: z.array(
-      z
-        .object({
-          title: z.string(),
-          dueDate: z.string(),
-        })
-        .strict(),
-    ),
-    overdueCount: z.number().int().min(0),
-    vendorStatusCounts: z.record(z.string(), z.number().int().min(0)),
-  });
+export const PlanDigestSchema = z.object({
+  eventType: EventTypeSchema,
+  daysToEvent: z.number().int(),
+  guestCount: z.number().int().positive(),
+  currency: CurrencyCodeSchema,
+  totalBudgetMinor: z.number().int().positive(),
+  budget: z.array(
+    z
+      .object({
+        categoryId: BudgetCategoryIdSchema,
+        plannedMinor: z.number().int().min(0),
+        actualMinor: z.number().int().min(0).nullable(),
+      })
+      .strict(),
+  ),
+  upcoming: z.array(
+    z
+      .object({
+        title: z.string(),
+        dueDate: z.string(),
+      })
+      .strict(),
+  ),
+  overdueCount: z.number().int().min(0),
+  vendorStatusCounts: z.record(z.string(), z.number().int().min(0)),
+});
 
 export const BriefLiteSchema = EventBriefSchema.omit({ title: true }).strip();
 
@@ -437,4 +424,3 @@ export const AssistRequestSchema = z
     brief: BriefLiteSchema,
   })
   .strict();
-

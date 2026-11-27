@@ -5,11 +5,7 @@
  * Pure: no I/O, no random — idGen is injected.
  */
 import type { EventBrief, VendorCategory } from './types';
-import {
-  WEDDING_VENDORS,
-  BIRTHDAY_VENDORS,
-  COMMUNITY_VENDORS,
-} from '../data/vendor-templates';
+import { WEDDING_VENDORS, BIRTHDAY_VENDORS, COMMUNITY_VENDORS } from '../data/vendor-templates';
 import type { VendorTemplateCategory } from '../data/vendor-templates';
 import type { VendorCategoryId } from './types';
 
@@ -73,9 +69,7 @@ function applyDietaryAndVenueAdapters(
 ): void {
   const { constraints } = brief;
   const isCatering =
-    categoryId === 'catering' ||
-    categoryId === 'food-cake' ||
-    categoryId === 'food-refreshments';
+    categoryId === 'catering' || categoryId === 'food-cake' || categoryId === 'food-refreshments';
   if (isCatering && constraints.dietary.length > 0) {
     const tags = constraints.dietary.join(', ');
     questions.push(
