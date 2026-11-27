@@ -2,20 +2,19 @@
  * POST /api/ideas — generates event ideas.
  *
  * Security:
- * - Body-size limit enforced
- * - zod validation on input
- * - Rate limited per IP
- * - Generic error messages to client
- * - No stack traces or internal details in responses
+ * - Content-Type enforced (415)
+ * - Body-size limit enforced (413)
+ * - zod validation on input (422)
+ * - Rate limited per IP (429 + Retry-After)
+ * - Generic error messages to client; no stack traces or internal details
  */
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { generateIdeas } from '@/lib/server/ideas-service';
-import { checkRateLimit, retryAfterSeconds } from '@/lib/server/rate-limit';
 import { log } from '@/lib/server/logger';
 import { generateRequestId } from '@/lib/server/request-id';
-import { getEnv } from '@/lib/server/env';
+import { enforceRateLimit, jsonResponse, methodNotAllowed, readJsonBody } from '@/lib/server/http';
 import { IDEAS_BODY_MAX_BYTES } from '@/lib/constants';
 
 export const runtime = 'nodejs';
@@ -24,37 +23,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const requestId = generateRequestId();
   const start = Date.now();
 
-  // Rate limiting
-  const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-  const maxPerMin = getEnv().RATE_LIMIT_PER_MIN;
-  if (!checkRateLimit(clientIp, maxPerMin)) {
-    const retryAfter = retryAfterSeconds(clientIp);
-    log('warn', { requestId, route: '/api/ideas', status: 429, latencyMs: Date.now() - start });
-    return NextResponse.json(
-      { error: 'Too many requests. Please wait before trying again.' },
-      { status: 429, headers: { 'Retry-After': String(retryAfter) } },
-    );
-  }
+  const rateLimited = enforceRateLimit(request, requestId, '/api/ideas', start);
+  if (rateLimited) return rateLimited;
 
-  // Body size limit
-  const contentLength = request.headers.get('content-length');
-  if (contentLength && parseInt(contentLength, 10) > IDEAS_BODY_MAX_BYTES) {
-    return NextResponse.json({ error: 'Request body too large.' }, { status: 413 });
-  }
-
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > IDEAS_BODY_MAX_BYTES) {
-      return NextResponse.json({ error: 'Request body too large.' }, { status: 413 });
-    }
-    body = JSON.parse(text);
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
-  }
+  const parsed = await readJsonBody(request, requestId, IDEAS_BODY_MAX_BYTES);
+  if (!parsed.ok) return parsed.response;
 
   try {
-    const { ideas, source, aiError } = await generateIdeas(body);
+    const { ideas, source } = await generateIdeas(parsed.body);
 
     log('info', {
       requestId,
@@ -64,21 +40,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       aiOutcome: source === 'ai' ? 'success' : 'fallback',
     });
 
-    return NextResponse.json({
-      ideas,
-      source,
-      aiUnavailable: source === 'curated',
-      ...(aiError && { _debug: process.env['NODE_ENV'] === 'development' ? aiError : undefined }),
-    });
+    return jsonResponse(
+      {
+        ideas,
+        source,
+        aiUnavailable: source === 'curated',
+      },
+      requestId,
+      200,
+    );
   } catch (err) {
     if (err instanceof ZodError) {
-      return NextResponse.json({ error: 'Invalid request data.' }, { status: 422 });
+      return jsonResponse({ error: 'Invalid request data.' }, requestId, 422);
     }
     log('error', { requestId, route: '/api/ideas', status: 500, latencyMs: Date.now() - start });
-    return NextResponse.json({ error: 'An unexpected error occurred.' }, { status: 500 });
+    return jsonResponse({ error: 'An unexpected error occurred.' }, requestId, 500);
   }
 }
 
 export async function GET(): Promise<NextResponse> {
-  return NextResponse.json({ error: 'Method not allowed.' }, { status: 405 });
+  return methodNotAllowed(generateRequestId());
 }

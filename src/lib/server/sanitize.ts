@@ -1,14 +1,13 @@
 /**
- * AI output sanitizer and guardrail layer.
+ * Input sanitizer and AI output guardrail layer.
  *
- * Implemented requirements (FR-7.x, PROMPT_CONTRACTS.md):
- * - Canary token detection: discard output if canary appears in LLM response
- * - URL stripping from text
- * - Phone number stripping
- * - Currency amount stripping
- * - LLM text rendered as plain text only (no HTML)
+ * Implements PROMPT_CONTRACTS.md §4:
+ * - Input sanitization: NFKC normalize, strip control/zero-width/bidi chars,
+ *   neutralize delimiter tags, collapse whitespace, truncate.
+ * - Output guard: detect canary tokens, URLs, emails, phone numbers,
+ *   currency amounts, and exact price claims.
  *
- * This module is used SERVER-SIDE on raw LLM text BEFORE zod parsing.
+ * Used SERVER-SIDE on inputs before prompt assembly and on LLM output after zod parsing.
  */
 import { PROMPT_CANARY } from '../constants';
 
@@ -34,6 +33,29 @@ const CURRENCY_AMOUNT_PATTERN =
 /** Exact price claim pattern — e.g. "costs 50,000" */
 const EXACT_PRICE_PATTERN = /\bcosts?\s+\d[\d,.]*\b/gi;
 
+/** Control, zero-width, and bidi override characters. */
+const UNSAFE_CHARS_PATTERN =
+  /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+/** Delimiter tags used in prompt templates (prevent tag-breakout injection). */
+const DELIMITER_TAG_PATTERN =
+  /<\s*\/?\s*(?:user_input|plan_context|conversation|event_facts|avoid_repeating)\s*>/gi;
+
+/**
+ * Sanitizes untrusted user text before embedding in an AI prompt.
+ * Applies NFKC normalization, strips control/zero-width/bidi characters,
+ * neutralizes prompt delimiter tags, collapses whitespace, and truncates.
+ */
+export function sanitizeUserInput(text: string, maxLen: number): string {
+  return text
+    .normalize('NFKC')
+    .replace(UNSAFE_CHARS_PATTERN, '')
+    .replace(DELIMITER_TAG_PATTERN, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 /**
  * Checks whether LLM output contains the canary token (prompt injection signal).
  * Returns true if the canary is found (output should be discarded).
@@ -43,11 +65,43 @@ export function hasCanary(text: string): boolean {
 }
 
 /**
+ * Returns true if text contains any prohibited output (canary, URL, email, phone, or currency amount).
+ * Used by the output guard to reject unsafe model responses.
+ */
+export function containsProhibitedOutput(text: string): boolean {
+  if (hasCanary(text)) return true;
+  if (new RegExp(URL_PATTERN.source, 'i').test(text)) return true;
+  if (new RegExp(BARE_DOMAIN_PATTERN.source, 'i').test(text)) return true;
+  if (new RegExp(EMAIL_PATTERN.source).test(text)) return true;
+  if (new RegExp(PHONE_PATTERN.source).test(text)) return true;
+  if (new RegExp(CURRENCY_AMOUNT_PATTERN.source, 'i').test(text)) return true;
+  if (new RegExp(EXACT_PRICE_PATTERN.source, 'i').test(text)) return true;
+  return false;
+}
+
+/**
+ * Recursively checks that all string fields in a parsed AI response pass the output guard.
+ */
+export function isOutputSafe(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return !containsProhibitedOutput(value);
+  }
+  if (Array.isArray(value)) {
+    return value.every(isOutputSafe);
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value).every(isOutputSafe);
+  }
+  return true;
+}
+
+/**
  * Strips prohibited content from a single text field.
- * Applied to individual string fields of the parsed LLM response.
+ * Applied to individual string fields when scrubbing instead of rejecting.
  */
 export function sanitizeText(text: string): string {
   return text
+    .replace(UNSAFE_CHARS_PATTERN, '')
     .replace(EMAIL_PATTERN, '[email removed]')
     .replace(URL_PATTERN, '[link removed]')
     .replace(BARE_DOMAIN_PATTERN, '[link removed]')
@@ -61,7 +115,6 @@ export function sanitizeText(text: string): string {
 /**
  * Recursively sanitizes all string fields in a plain object or array.
  * Non-string scalars (numbers, booleans) pass through unchanged.
- * Applied AFTER zod parsing to sanitize only the whitelisted fields.
  */
 export function sanitizeDeep<T>(value: T): T {
   if (typeof value === 'string') {

@@ -10,7 +10,13 @@ export const metadata: Metadata = {
   },
   description:
     'Plan your perfect wedding, birthday, or community event with AI-powered ideas, budget tracking, timeline management, and vendor checklists.',
-  keywords: ['event planner', 'wedding planner', 'birthday party', 'AI event planning', 'budget tracker'],
+  keywords: [
+    'event planner',
+    'wedding planner',
+    'birthday party',
+    'AI event planning',
+    'budget tracker',
+  ],
   authors: [{ name: 'Jashn Project' }],
   robots: { index: true, follow: true },
   openGraph: {
@@ -30,19 +36,15 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.JSX.Element {
+export default function RootLayout({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body>
-        <a href="#main-content" className="sr-only" style={{ position: 'absolute', top: 0, left: 0, zIndex: 999 }}>
+        <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
         <PlanProvider>
-          <main id="main-content">
+          <main id="main-content" tabIndex={-1}>
             {children}
           </main>
         </PlanProvider>

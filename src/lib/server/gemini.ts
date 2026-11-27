@@ -2,8 +2,9 @@
  * Gemini AI client wrapper.
  *
  * Features:
- * - 15 s timeout with AbortSignal
- * - 1 retry with exponential jitter (base 1 s, max 4 s)
+ * - 15 s timeout with AbortSignal passed to SDK config
+ * - Structured JSON output (responseMimeType: 'application/json')
+ * - 1 retry with jitter on timeout / 429 / 5xx / network errors (never on 4xx)
  * - LRU cache for identical requests
  * - Always returns the raw text string; callers parse with zod
  * - Throws GeminiError on permanent failure
@@ -24,7 +25,7 @@ export class GeminiError extends Error {
   }
 }
 
-/** Shared LRU cache keyed by prompt hash. */
+/** Shared LRU cache keyed by prompt + systemInstruction + params. */
 const responseCache = new LruCache<string, string>();
 
 /** Gemini client singleton (lazily initialised). */
@@ -33,34 +34,42 @@ let _client: GoogleGenAI | null = null;
 function getClient(): GoogleGenAI {
   if (_client) return _client;
   const env = getEnv();
-  if (!env.GEMINI_API_KEY) {
-    throw new GeminiError('GEMINI_API_KEY is not configured', undefined, false);
+  if (!env.AI_ENABLED || !env.GEMINI_API_KEY) {
+    throw new GeminiError('Gemini AI is not configured or disabled', undefined, false);
   }
   _client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
   return _client;
 }
 
 /**
- * Generates text via Gemini with caching, timeout, and retry.
+ * Generates structured JSON text via Gemini with caching, timeout, and retry.
  *
- * @param prompt - The full assembled prompt (never log this)
+ * @param prompt - The assembled user envelope (never log this)
  * @param maxOutputTokens - Token cap for the response
  * @param temperature - Sampling temperature (0–2)
- * @returns Raw text response from the model
+ * @param systemInstruction - Optional system prompt instruction
+ * @returns Raw text response from the model and cache hit flag
  */
 export async function generateText(
   prompt: string,
   maxOutputTokens: number,
   temperature: number,
+  systemInstruction?: string,
 ): Promise<{ text: string; cached: boolean }> {
-  const cacheKey = `${maxOutputTokens}::${temperature}::${prompt}`;
+  const cacheKey = `${maxOutputTokens}::${temperature}::${systemInstruction ?? ''}::${prompt}`;
   const cached = responseCache.get(cacheKey);
   if (cached !== undefined) {
     return { text: cached, cached: true };
   }
 
   const env = getEnv();
-  const text = await callWithRetry(prompt, env.GEMINI_MODEL, maxOutputTokens, temperature);
+  const text = await callWithRetry(
+    prompt,
+    env.GEMINI_MODEL,
+    maxOutputTokens,
+    temperature,
+    systemInstruction,
+  );
   responseCache.set(cacheKey, text);
   return { text, cached: false };
 }
@@ -71,19 +80,20 @@ async function callWithRetry(
   model: string,
   maxOutputTokens: number,
   temperature: number,
+  systemInstruction?: string,
 ): Promise<string> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0) {
-      const jitter = Math.random() * 2000; // 0–2 s jitter
-      const delay = 1000 + jitter; // 1–3 s total
+      const jitter = Math.random() * 500; // 0–500 ms jitter
+      const delay = 300 + jitter; // 300–800 ms total
       await new Promise((r) => setTimeout(r, delay));
     }
     try {
-      return await callOnce(prompt, model, maxOutputTokens, temperature);
+      return await callOnce(prompt, model, maxOutputTokens, temperature, systemInstruction);
     } catch (err) {
       lastError = err;
-      // Only retry on timeout/network errors; not on auth/validation errors
+      // Only retry on timeout/429/5xx/network errors; not on 4xx/auth errors
       if (err instanceof GeminiError && !err.isRetryable) {
         throw err;
       }
@@ -92,12 +102,13 @@ async function callWithRetry(
   throw new GeminiError('Gemini request failed after retry', lastError, false);
 }
 
-/** Calls Gemini once with a timeout. */
+/** Calls Gemini once with a 15s AbortController timeout. */
 async function callOnce(
   prompt: string,
   model: string,
   maxOutputTokens: number,
   temperature: number,
+  systemInstruction?: string,
 ): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
@@ -110,6 +121,9 @@ async function callOnce(
       config: {
         maxOutputTokens,
         temperature,
+        responseMimeType: 'application/json',
+        abortSignal: controller.signal,
+        ...(systemInstruction ? { systemInstruction } : {}),
       },
     });
 
@@ -127,7 +141,11 @@ async function callOnce(
     const isRetryable =
       message.includes('network') ||
       message.includes('UNAVAILABLE') ||
+      message.includes('429') ||
+      message.includes('500') ||
+      message.includes('502') ||
       message.includes('503') ||
+      message.includes('504') ||
       message.includes('timeout');
     throw new GeminiError(`Gemini call failed: ${message}`, err, isRetryable);
   } finally {

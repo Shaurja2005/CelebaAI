@@ -6,20 +6,20 @@
 import { z } from 'zod';
 
 const EnvSchema = z.object({
-    GEMINI_API_KEY: z.string().optional(),
-    GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
-    AI_ENABLED: z
-      .string()
-      .default('true')
-      .transform((v) => v.toLowerCase() !== 'false'),
-    RATE_LIMIT_PER_MIN: z
-      .string()
-      .default('20')
-      .transform((v) => parseInt(v, 10))
-      .pipe(z.number().int().positive()),
-    LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  });
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
+  AI_ENABLED: z
+    .string()
+    .default('true')
+    .transform((v) => v.toLowerCase() !== 'false'),
+  RATE_LIMIT_PER_MIN: z
+    .string()
+    .default('20')
+    .transform((v) => parseInt(v, 10))
+    .pipe(z.number().int().positive()),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+});
 
 export type Env = z.infer<typeof EnvSchema>;
 
