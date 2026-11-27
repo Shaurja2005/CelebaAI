@@ -114,7 +114,7 @@ Legend: `[ ]` = unchecked. Check a box only after verifying it.
 - [x] `LICENSE` (MIT), `.env.example`, `.gitignore`, `.dockerignore` present and correct.
 - [ ] Cloud Run deployment live (`/api/health` → 200) **or** exact deploy commands documented and the item flagged "pending human credentials".
 - [ ] `SUBMISSION_KIT.md` placeholders filled (URLs, screenshots, metrics).
-- [ ] Final git state: clean working tree, meaningful commit history, no large files.
+- [x] Final git state: clean working tree, meaningful commit history, no large files.
 
 ---
 
