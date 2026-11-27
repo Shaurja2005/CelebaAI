@@ -35,26 +35,32 @@ import { buildDigest } from '@/lib/domain/digest';
 import { addDays } from '@/lib/domain/dates';
 
 // Helper to call the ideas route handler directly
-async function callIdeasRoute(body: unknown): Promise<{ status: number; data: unknown }> {
+async function callIdeasRoute(
+  body: unknown,
+  headers: Record<string, string> = { 'Content-Type': 'application/json' },
+): Promise<{ status: number; data: unknown; headers: Headers }> {
   const { POST } = await import('@/app/api/ideas/route');
   const request = new Request('http://localhost/api/ideas', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers,
+    body: typeof body === 'string' ? body : JSON.stringify(body),
   });
   const res = await POST(request as Parameters<typeof POST>[0]);
-  return { status: res.status, data: await res.json() };
+  return { status: res.status, data: await res.json(), headers: res.headers };
 }
 
-async function callAssistRoute(body: unknown): Promise<{ status: number; data: unknown }> {
+async function callAssistRoute(
+  body: unknown,
+  headers: Record<string, string> = { 'Content-Type': 'application/json' },
+): Promise<{ status: number; data: unknown; headers: Headers }> {
   const { POST } = await import('@/app/api/assist/route');
   const request = new Request('http://localhost/api/assist', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers,
+    body: typeof body === 'string' ? body : JSON.stringify(body),
   });
   const res = await POST(request as Parameters<typeof POST>[0]);
-  return { status: res.status, data: await res.json() };
+  return { status: res.status, data: await res.json(), headers: res.headers };
 }
 
 const VALID_IDEAS_BODY = {
@@ -62,7 +68,11 @@ const VALID_IDEAS_BODY = {
   count: 6,
 };
 
-const validPlan = createPlan(makeWeddingBrief({ eventDate: addDays(FIXED_TODAY, 180) }), FIXED_NOW, makeIdGen());
+const validPlan = createPlan(
+  makeWeddingBrief({ eventDate: addDays(FIXED_TODAY, 180) }),
+  FIXED_NOW,
+  makeIdGen(),
+);
 const VALID_ASSIST_BODY = {
   message: 'What should I do next?',
   history: [],
@@ -78,13 +88,26 @@ describe('POST /api/ideas', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('returns 400 for invalid JSON', async () => {
-    const { POST } = await import('@/app/api/ideas/route');
-    const req = new Request('http://localhost/api/ideas', {
-      method: 'POST',
-      body: 'not-json',
-    });
-    const res = await POST(req as Parameters<typeof POST>[0]);
-    expect(res.status).toBe(400);
+    const { status } = await callIdeasRoute('not-json');
+    expect(status).toBe(400);
+  });
+
+  it('returns 415 for non-JSON content type', async () => {
+    const { status } = await callIdeasRoute(VALID_IDEAS_BODY, { 'Content-Type': 'text/plain' });
+    expect(status).toBe(415);
+  });
+
+  it('returns 413 when body exceeds byte limit', async () => {
+    const oversized = { ...VALID_IDEAS_BODY, extra: 'x'.repeat(10_000) };
+    const { status } = await callIdeasRoute(oversized);
+    expect(status).toBe(413);
+  });
+
+  it('returns 405 with Allow: POST on GET /api/ideas', async () => {
+    const { GET } = await import('@/app/api/ideas/route');
+    const res = await GET();
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('POST');
   });
 
   it('returns 422 for schema-invalid body', async () => {
@@ -101,7 +124,10 @@ describe('POST /api/ideas', () => {
   });
 
   it('falls back when Gemini returns non-JSON', async () => {
-    vi.mocked(generateText).mockResolvedValueOnce({ text: 'Here are some ideas for you!', cached: false });
+    vi.mocked(generateText).mockResolvedValueOnce({
+      text: 'Here are some ideas for you!',
+      cached: false,
+    });
     const { status, data } = await callIdeasRoute(VALID_IDEAS_BODY);
     expect(status).toBe(200);
     expect((data as { source: string }).source).toBe('curated');
@@ -151,13 +177,25 @@ describe('POST /api/assist', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('returns 400 for invalid JSON', async () => {
-    const { POST } = await import('@/app/api/assist/route');
-    const req = new Request('http://localhost/api/assist', {
-      method: 'POST',
-      body: 'not-json',
-    });
-    const res = await POST(req as Parameters<typeof POST>[0]);
-    expect(res.status).toBe(400);
+    const { status } = await callAssistRoute('not-json');
+    expect(status).toBe(400);
+  });
+
+  it('returns 415 for non-JSON content type', async () => {
+    const { status } = await callAssistRoute(VALID_ASSIST_BODY, { 'Content-Type': 'text/plain' });
+    expect(status).toBe(415);
+  });
+
+  it('returns 422 for schema-invalid assist body', async () => {
+    const { status } = await callAssistRoute({ message: '' });
+    expect(status).toBe(422);
+  });
+
+  it('returns 405 with Allow: POST on GET /api/assist', async () => {
+    const { GET } = await import('@/app/api/assist/route');
+    const res = await GET();
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('POST');
   });
 
   it('falls back gracefully when Gemini throws', async () => {
@@ -207,9 +245,33 @@ describe('GET /api/health', () => {
     const { GET } = await import('@/app/api/health/route');
     const res = await GET();
     expect(res.status).toBe(200);
-    const data = await res.json() as { status: string; aiConfigured: boolean };
+    const data = (await res.json()) as { status: string; aiConfigured: boolean };
     expect(data.status).toBe('ok');
     expect(typeof data.aiConfigured).toBe('boolean');
   });
 });
 
+describe('Security headers via proxy.ts', () => {
+  it('sets nonce CSP without unsafe-eval in production and includes required security headers', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const { proxy } = await import('@/proxy');
+    const { NextRequest } = await import('next/server');
+    const req = new NextRequest('http://localhost:3000/');
+    const res = proxy(req);
+
+    const csp = res.headers.get('Content-Security-Policy') ?? '';
+    const nonce = res.headers.get('x-nonce') ?? '';
+    expect(nonce.length).toBeGreaterThan(8);
+    expect(csp).toContain(`'nonce-${nonce}'`);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(res.headers.get('Permissions-Policy')).toContain('camera=()');
+    expect(res.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
+    expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=');
+    vi.unstubAllEnvs();
+  });
+});

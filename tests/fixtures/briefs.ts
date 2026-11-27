@@ -86,8 +86,8 @@ export function makeIdGen(prefix = 'test'): () => string {
   return () => `${prefix}-${++counter}`;
 }
 
-/** Fixed "now" for tests (2026-11-01 00:00:00 UTC). */
-export const FIXED_NOW = new Date('2026-11-01T00:00:00Z');
+/** Fixed "now" for tests (2026-11-01 12:00:00 UTC — same calendar date in all major timezones). */
+export const FIXED_NOW = new Date('2026-11-01T12:00:00Z');
 
 /** Fixed today string matching FIXED_NOW in UTC. */
 export const FIXED_TODAY = '2026-11-01';

@@ -4,7 +4,13 @@
 import { describe, it, expect } from 'vitest';
 import { buildDigest } from '@/lib/domain/digest';
 import { createPlan } from '@/lib/domain/plan';
-import { makeWeddingBrief, makeBirthdayBrief, FIXED_NOW, FIXED_TODAY, makeIdGen } from '../fixtures/briefs';
+import {
+  makeWeddingBrief,
+  makeBirthdayBrief,
+  FIXED_NOW,
+  FIXED_TODAY,
+  makeIdGen,
+} from '../fixtures/briefs';
 import { addDays } from '@/lib/domain/dates';
 
 function makePlan(daysAhead: number) {

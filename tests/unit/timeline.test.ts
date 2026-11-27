@@ -4,7 +4,14 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { generateTimeline, isOverdue, generateRunOfShow } from '@/lib/domain/timeline';
-import { makeWeddingBrief, makeBirthdayBrief, makeCommunityBrief, makeIdGen, FIXED_NOW, FIXED_TODAY } from '../fixtures/briefs';
+import {
+  makeWeddingBrief,
+  makeBirthdayBrief,
+  makeCommunityBrief,
+  makeIdGen,
+  FIXED_NOW,
+  FIXED_TODAY,
+} from '../fixtures/briefs';
 import { daysBetween, addDays, todayLocalISO } from '@/lib/domain/dates';
 import { WEDDING_TIMELINE } from '@/lib/data/timeline-templates';
 
@@ -63,7 +70,9 @@ describe('generateTimeline — compression (FR-3.2)', () => {
     const { compressed, milestones } = generateTimeline(brief, FIXED_NOW, makeIdGen());
     expect(compressed).toBe(true);
     // Pre-event items should have compressed:true
-    const preEvent = milestones.filter((m) => m.dueDate <= threeWeeksOut && m.phase !== 'event' && m.phase !== 'wrapup');
+    const preEvent = milestones.filter(
+      (m) => m.dueDate <= threeWeeksOut && m.phase !== 'event' && m.phase !== 'wrapup',
+    );
     expect(preEvent.some((m) => m.compressed)).toBe(true);
   });
 
@@ -108,19 +117,39 @@ describe('generateTimeline — all event types', () => {
 
 describe('isOverdue', () => {
   it('returns false when done=true', () => {
-    expect(isOverdue({ done: true, dueDate: '2025-01-01' } as Parameters<typeof isOverdue>[0], FIXED_TODAY)).toBe(false);
+    expect(
+      isOverdue(
+        { done: true, dueDate: '2025-01-01' } as Parameters<typeof isOverdue>[0],
+        FIXED_TODAY,
+      ),
+    ).toBe(false);
   });
 
   it('returns true when not done and dueDate before today', () => {
-    expect(isOverdue({ done: false, dueDate: '2026-10-01' } as Parameters<typeof isOverdue>[0], FIXED_TODAY)).toBe(true);
+    expect(
+      isOverdue(
+        { done: false, dueDate: '2026-10-01' } as Parameters<typeof isOverdue>[0],
+        FIXED_TODAY,
+      ),
+    ).toBe(true);
   });
 
   it('returns false when not done and dueDate is today', () => {
-    expect(isOverdue({ done: false, dueDate: FIXED_TODAY } as Parameters<typeof isOverdue>[0], FIXED_TODAY)).toBe(false);
+    expect(
+      isOverdue(
+        { done: false, dueDate: FIXED_TODAY } as Parameters<typeof isOverdue>[0],
+        FIXED_TODAY,
+      ),
+    ).toBe(false);
   });
 
   it('returns false when not done and dueDate is future', () => {
-    expect(isOverdue({ done: false, dueDate: '2027-01-01' } as Parameters<typeof isOverdue>[0], FIXED_TODAY)).toBe(false);
+    expect(
+      isOverdue(
+        { done: false, dueDate: '2027-01-01' } as Parameters<typeof isOverdue>[0],
+        FIXED_TODAY,
+      ),
+    ).toBe(false);
   });
 });
 
@@ -141,24 +170,21 @@ describe('generateRunOfShow (FR-3.4)', () => {
 describe('generateTimeline property tests', () => {
   it('property: sorted, ≥ today for pre-event, count = template', () => {
     fc.assert(
-      fc.property(
-        fc.integer({ min: 0, max: 1100 }),
-        (daysAhead) => {
-          const eventDate = addDays(FIXED_TODAY, daysAhead);
-          const brief = makeWeddingBrief({ eventDate });
-          const { milestones } = generateTimeline(brief, FIXED_NOW, makeIdGen());
-          // Sorted
-          for (let i = 1; i < milestones.length; i++) {
-            if (milestones[i]!.dueDate < milestones[i - 1]!.dueDate) return false;
-          }
-          // Pre-event items ≥ today
-          const preEvent = milestones.filter((m) => m.dueDate <= eventDate && m.phase !== 'wrapup');
-          for (const m of preEvent) {
-            if (m.dueDate < FIXED_TODAY) return false;
-          }
-          return true;
-        },
-      ),
+      fc.property(fc.integer({ min: 0, max: 1100 }), (daysAhead) => {
+        const eventDate = addDays(FIXED_TODAY, daysAhead);
+        const brief = makeWeddingBrief({ eventDate });
+        const { milestones } = generateTimeline(brief, FIXED_NOW, makeIdGen());
+        // Sorted
+        for (let i = 1; i < milestones.length; i++) {
+          if (milestones[i]!.dueDate < milestones[i - 1]!.dueDate) return false;
+        }
+        // Pre-event items ≥ today
+        const preEvent = milestones.filter((m) => m.dueDate <= eventDate && m.phase !== 'wrapup');
+        for (const m of preEvent) {
+          if (m.dueDate < FIXED_TODAY) return false;
+        }
+        return true;
+      }),
       { numRuns: 200 },
     );
   });

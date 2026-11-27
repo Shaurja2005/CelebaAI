@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   parseISODate,
+  parseDateUnsafe,
   addDays,
   daysBetween,
   todayLocalISO,
@@ -16,6 +17,7 @@ describe('parseISODate', () => {
   it('parses a valid date', () => {
     const ts = parseISODate('2026-06-15');
     expect(ts).toBe(Date.UTC(2026, 5, 15));
+    expect(parseDateUnsafe('2026-06-15')).toBe(ts);
   });
 
   it('accepts leap day 2028-02-29', () => {

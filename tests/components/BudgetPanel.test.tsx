@@ -58,14 +58,33 @@ describe('BudgetPanel', () => {
     expect(venueElems.length).toBeGreaterThan(0);
   });
 
-  it('clicking "Enter actual" shows an input for that row', async () => {
+  it('clicking "Enter actual" shows an input and saving updates spent & over-budget badge', async () => {
     const user = userEvent.setup();
     renderBudget();
     const editBtns = screen.getAllByText(/enter actual/i);
     await user.click(editBtns[0]!);
-    // After clicking, an input labelled "Actual amount for..." appears
-    const inputs = screen.getAllByLabelText(/actual amount for/i);
-    expect(inputs.length).toBeGreaterThan(0);
+    const input = screen.getByRole('spinbutton', { name: /edit actual amount for venue/i });
+    await user.type(input, '9999999');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/over budget/i)).toBeInTheDocument();
+  });
+
+  it('allows editing planned amount and resetting to suggested via confirmation dialog', async () => {
+    const user = userEvent.setup();
+    renderBudget();
+
+    const plannedBtn = screen.getAllByRole('button', { name: /edit planned amount for/i })[0]!;
+    await user.click(plannedBtn);
+    const input = screen.getByRole('spinbutton', { name: /edit planned amount for venue/i });
+    await user.clear(input);
+    await user.type(input, '5000000');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/over-allocated/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /reset to suggested/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /reset budget/i }));
+    expect(screen.getByText(/within budget/i)).toBeInTheDocument();
   });
 
   it('has a budget allocation chart section', () => {

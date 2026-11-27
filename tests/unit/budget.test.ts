@@ -9,7 +9,12 @@ import {
   BIRTHDAY_BUDGET_TEMPLATE,
   COMMUNITY_BUDGET_TEMPLATE,
 } from '@/lib/data/budget-templates';
-import { makeWeddingBrief, makeBirthdayBrief, makeCommunityBrief, makeIdGen } from '../fixtures/briefs';
+import {
+  makeWeddingBrief,
+  makeBirthdayBrief,
+  makeCommunityBrief,
+  makeIdGen,
+} from '../fixtures/briefs';
 import { CONTINGENCY_MIN_PERCENT } from '@/lib/constants';
 
 // ─────────────────────────────────────────────
@@ -33,14 +38,22 @@ describe('budget templates', () => {
   });
 
   it('all templates have unique categoryIds', () => {
-    for (const tpl of [WEDDING_BUDGET_TEMPLATE, BIRTHDAY_BUDGET_TEMPLATE, COMMUNITY_BUDGET_TEMPLATE]) {
+    for (const tpl of [
+      WEDDING_BUDGET_TEMPLATE,
+      BIRTHDAY_BUDGET_TEMPLATE,
+      COMMUNITY_BUDGET_TEMPLATE,
+    ]) {
       const ids = tpl.map((e) => e.categoryId);
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
 
   it('each template has a contingency category', () => {
-    for (const tpl of [WEDDING_BUDGET_TEMPLATE, BIRTHDAY_BUDGET_TEMPLATE, COMMUNITY_BUDGET_TEMPLATE]) {
+    for (const tpl of [
+      WEDDING_BUDGET_TEMPLATE,
+      BIRTHDAY_BUDGET_TEMPLATE,
+      COMMUNITY_BUDGET_TEMPLATE,
+    ]) {
       expect(tpl.some((e) => e.isContingency)).toBe(true);
     }
   });
@@ -128,9 +141,15 @@ describe('allocateBudget', () => {
         (totalBudgetMinor, eventType) => {
           let brief;
           switch (eventType) {
-            case 'wedding': brief = makeWeddingBrief({ totalBudgetMinor, priorities: [] }); break;
-            case 'birthday': brief = makeBirthdayBrief({ totalBudgetMinor, priorities: [] }); break;
-            case 'community': brief = makeCommunityBrief({ totalBudgetMinor, priorities: [] }); break;
+            case 'wedding':
+              brief = makeWeddingBrief({ totalBudgetMinor, priorities: [] });
+              break;
+            case 'birthday':
+              brief = makeBirthdayBrief({ totalBudgetMinor, priorities: [] });
+              break;
+            case 'community':
+              brief = makeCommunityBrief({ totalBudgetMinor, priorities: [] });
+              break;
           }
           const lines = allocateBudget(brief, makeIdGen());
           const sum = lines.reduce((s, l) => s + l.plannedMinor, 0);
@@ -144,16 +163,13 @@ describe('allocateBudget', () => {
   // Property test: contingency always ≥ 5% of total
   it('property: contingency ≥ 5% of total for any valid budget', () => {
     fc.assert(
-      fc.property(
-        fc.integer({ min: 10000, max: 100_000_000_000 }),
-        (totalBudgetMinor) => {
-          const brief = makeWeddingBrief({ totalBudgetMinor, priorities: [] });
-          const lines = allocateBudget(brief, makeIdGen());
-          const cont = lines.find((l) => l.categoryId === 'contingency');
-          if (!cont) return false;
-          return cont.plannedMinor >= Math.floor((CONTINGENCY_MIN_PERCENT / 100) * totalBudgetMinor);
-        },
-      ),
+      fc.property(fc.integer({ min: 10000, max: 100_000_000_000 }), (totalBudgetMinor) => {
+        const brief = makeWeddingBrief({ totalBudgetMinor, priorities: [] });
+        const lines = allocateBudget(brief, makeIdGen());
+        const cont = lines.find((l) => l.categoryId === 'contingency');
+        if (!cont) return false;
+        return cont.plannedMinor >= Math.floor((CONTINGENCY_MIN_PERCENT / 100) * totalBudgetMinor);
+      }),
       { numRuns: 300 },
     );
   });

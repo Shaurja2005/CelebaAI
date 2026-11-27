@@ -134,22 +134,46 @@ describe('EventWizard — Step 3 & Submit', () => {
     }
   });
 
+  it('renders error summary links to invalid fields and rejects past dates', async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await user.type(screen.getByLabelText(/event title/i), 'Past Event');
+    await user.type(screen.getByLabelText(/event date/i), '2020-01-01');
+    await user.type(screen.getByLabelText(/location/i), 'Mumbai');
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    const link = screen.getByRole('link', { name: /must be today or in the future/i });
+    expect(link).toHaveAttribute('href');
+  });
+
+  it('shows honoreeAge field only when Birthday is selected', async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await user.click(screen.getByLabelText(/birthday/i));
+    await user.type(screen.getByLabelText(/event title/i), 'Birthday Bash');
+    await user.type(screen.getByLabelText(/event date/i), '2028-06-15');
+    await user.type(screen.getByLabelText(/location/i), 'Delhi');
+    await user.click(screen.getByRole('button', { name: /continue/i }));
+    expect(screen.getByLabelText(/honoree's age/i)).toBeInTheDocument();
+  });
+
   it('max 5 vibe tags enforced', async () => {
     const { user } = await reachStep3();
     const checkboxes = screen.getAllByRole('checkbox');
-    // Click first 5
-    for (let i = 0; i < 5 && i < checkboxes.length; i++) {
-      const btn = checkboxes[i];
-      if (btn && btn.getAttribute('aria-checked') !== 'true') {
-        await user.click(btn);
-      }
+    // Pick vibe tags (skip priority checkboxes at top; check vibes section)
+    const elegantIdx = checkboxes.findIndex((c) => c.textContent === 'elegant');
+    expect(elegantIdx).toBeGreaterThan(-1);
+    for (let i = elegantIdx; i < elegantIdx + 5; i++) {
+      await user.click(checkboxes[i]!);
     }
-    // The 6th tag (index 5) should be disabled
-    const sixthTag = checkboxes[5];
-    if (sixthTag) {
-      expect(sixthTag).toBeDisabled();
-    }
+    expect(checkboxes[elegantIdx + 5]).toBeDisabled();
+  });
+
+  it('allows selecting up to 3 budget priorities on step 3', async () => {
+    const { user, onComplete } = await reachStep3();
+    await user.click(screen.getByRole('checkbox', { name: 'Catering' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Venue' }));
+    await user.click(screen.getByRole('button', { name: /create my plan/i }));
+    const brief = onComplete.mock.calls[0]?.[0] as { priorities: string[] };
+    expect(brief.priorities).toEqual(['catering', 'venue']);
   });
 });
-
-

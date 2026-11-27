@@ -3,11 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildVendorChecklist } from '@/lib/domain/checklist';
-import {
-  WEDDING_VENDORS,
-  BIRTHDAY_VENDORS,
-  COMMUNITY_VENDORS,
-} from '@/lib/data/vendor-templates';
+import { WEDDING_VENDORS, BIRTHDAY_VENDORS, COMMUNITY_VENDORS } from '@/lib/data/vendor-templates';
 import {
   makeWeddingBrief,
   makeBirthdayBrief,
@@ -108,12 +104,21 @@ describe('buildVendorChecklist', () => {
 describe('constraint adapters', () => {
   it('dietary constraint adds questions to catering category', () => {
     const withDietary = buildVendorChecklist(
-      makeWeddingBrief({ constraints: { dietary: ['vegan'], accessibilityNeeds: false, kidsPresent: false, notes: '' } }),
+      makeWeddingBrief({
+        constraints: {
+          dietary: ['vegan'],
+          accessibilityNeeds: false,
+          kidsPresent: false,
+          notes: '',
+        },
+      }),
       makeIdGen(),
     );
     const catering = withDietary.find((c) => c.categoryId === 'catering');
     const noDietary = buildVendorChecklist(
-      makeWeddingBrief({ constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: false, notes: '' } }),
+      makeWeddingBrief({
+        constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: false, notes: '' },
+      }),
       makeIdGen(),
     );
     const cateringNoDiet = noDietary.find((c) => c.categoryId === 'catering');
@@ -122,11 +127,15 @@ describe('constraint adapters', () => {
 
   it('accessibilityNeeds adds questions to venue category', () => {
     const withA11y = buildVendorChecklist(
-      makeWeddingBrief({ constraints: { dietary: [], accessibilityNeeds: true, kidsPresent: false, notes: '' } }),
+      makeWeddingBrief({
+        constraints: { dietary: [], accessibilityNeeds: true, kidsPresent: false, notes: '' },
+      }),
       makeIdGen(),
     );
     const withoutA11y = buildVendorChecklist(
-      makeWeddingBrief({ constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: false, notes: '' } }),
+      makeWeddingBrief({
+        constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: false, notes: '' },
+      }),
       makeIdGen(),
     );
     const venueWith = withA11y.find((c) => c.categoryId === 'venue');
@@ -135,14 +144,8 @@ describe('constraint adapters', () => {
   });
 
   it('outdoor venueType adds weather contingency questions to venue', () => {
-    const outdoor = buildVendorChecklist(
-      makeWeddingBrief({ venueType: 'outdoor' }),
-      makeIdGen(),
-    );
-    const indoor = buildVendorChecklist(
-      makeWeddingBrief({ venueType: 'indoor' }),
-      makeIdGen(),
-    );
+    const outdoor = buildVendorChecklist(makeWeddingBrief({ venueType: 'outdoor' }), makeIdGen());
+    const indoor = buildVendorChecklist(makeWeddingBrief({ venueType: 'indoor' }), makeIdGen());
     const venueOutdoor = outdoor.find((c) => c.categoryId === 'venue');
     const venueIndoor = indoor.find((c) => c.categoryId === 'venue');
     expect(venueOutdoor!.questions.length).toBeGreaterThan(venueIndoor!.questions.length);
@@ -150,11 +153,15 @@ describe('constraint adapters', () => {
 
   it('kidsPresent adds child-safety questions', () => {
     const withKids = buildVendorChecklist(
-      makeWeddingBrief({ constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: true, notes: '' } }),
+      makeWeddingBrief({
+        constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: true, notes: '' },
+      }),
       makeIdGen(),
     );
     const noKids = buildVendorChecklist(
-      makeWeddingBrief({ constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: false, notes: '' } }),
+      makeWeddingBrief({
+        constraints: { dietary: [], accessibilityNeeds: false, kidsPresent: false, notes: '' },
+      }),
       makeIdGen(),
     );
     const venueKids = withKids.find((c) => c.categoryId === 'venue');
@@ -175,7 +182,9 @@ describe('constraint adapters', () => {
   it('adapters are idempotent — applying twice does not duplicate questions', () => {
     // buildVendorChecklist is called once; test that the set equals itself
     const a = buildVendorChecklist(
-      makeWeddingBrief({ constraints: { dietary: ['vegan'], accessibilityNeeds: true, kidsPresent: true, notes: '' } }),
+      makeWeddingBrief({
+        constraints: { dietary: ['vegan'], accessibilityNeeds: true, kidsPresent: true, notes: '' },
+      }),
       makeIdGen(),
     );
     const catering = a.find((c) => c.categoryId === 'catering')!;

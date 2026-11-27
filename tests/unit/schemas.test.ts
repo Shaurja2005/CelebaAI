@@ -4,7 +4,13 @@
 import { describe, it, expect } from 'vitest';
 import { EventBriefSchema, PlanSchema } from '@/lib/domain/schemas';
 import { createPlan } from '@/lib/domain/plan';
-import { makeWeddingBrief, makeBirthdayBrief, makeCommunityBrief, makeIdGen, FIXED_NOW } from '../fixtures/briefs';
+import {
+  makeWeddingBrief,
+  makeBirthdayBrief,
+  makeCommunityBrief,
+  makeIdGen,
+  FIXED_NOW,
+} from '../fixtures/briefs';
 import { PLAN_SCHEMA_VERSION } from '@/lib/constants';
 
 describe('EventBriefSchema boundary tests (FR-1.2)', () => {
@@ -59,7 +65,9 @@ describe('EventBriefSchema boundary tests (FR-1.2)', () => {
   });
 
   it('rejects totalBudgetMinor above cap', () => {
-    const result = EventBriefSchema.safeParse(makeWeddingBrief({ totalBudgetMinor: 100_000_000_001 }));
+    const result = EventBriefSchema.safeParse(
+      makeWeddingBrief({ totalBudgetMinor: 100_000_000_001 }),
+    );
     expect(result.success).toBe(false);
   });
 
@@ -88,7 +96,9 @@ describe('EventBriefSchema boundary tests (FR-1.2)', () => {
 
   it('rejects priorities with more than 3 items', () => {
     const result = EventBriefSchema.safeParse(
-      makeWeddingBrief({ priorities: ['catering', 'venue', 'photo-video', 'decor-flowers'] as never }),
+      makeWeddingBrief({
+        priorities: ['catering', 'venue', 'photo-video', 'decor-flowers'] as never,
+      }),
     );
     expect(result.success).toBe(false);
   });
@@ -106,7 +116,9 @@ describe('EventBriefSchema boundary tests (FR-1.2)', () => {
 
   it('rejects vibe array over 5 items', () => {
     const result = EventBriefSchema.safeParse(
-      makeWeddingBrief({ vibe: ['elegant', 'rustic', 'traditional', 'modern', 'playful', 'festive'] as never }),
+      makeWeddingBrief({
+        vibe: ['elegant', 'rustic', 'traditional', 'modern', 'playful', 'festive'] as never,
+      }),
     );
     expect(result.success).toBe(false);
   });

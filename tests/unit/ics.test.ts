@@ -86,21 +86,32 @@ describe('buildIcs', () => {
     expect(ics).toContain('\\,');
   });
 
+  it('folds lines longer than 75 octets including multi-byte UTF-8 characters', () => {
+    const plan = makePlan();
+    // Place 4-byte emoji right across the 75-byte fold boundary ('SUMMARY:' = 8 bytes + 66 'a's = 74 bytes)
+    plan.timeline[0]!.title = `${'a'.repeat(66)}🎉🎉🎉 ${'सजावट '.repeat(8)}`;
+    plan.timeline[0]!.done = false;
+    const ics = buildIcs(plan, FIXED_NOW);
+    const encoder = new TextEncoder();
+    const lines = ics.split('\r\n').filter((l) => l.length > 0);
+    expect(lines.some((l) => l.startsWith(' '))).toBe(true);
+    for (const line of lines) {
+      expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+    }
+  });
+
   // Property: random titles never produce unfolded >75-octet lines
   it('property: any title never produces lines >75 octets', () => {
     fc.assert(
-      fc.property(
-        fc.string({ minLength: 1, maxLength: 200 }),
-        (title) => {
-          const plan = makePlan();
-          plan.timeline[0]!.title = title;
-          plan.timeline[0]!.done = false;
-          const ics = buildIcs(plan, FIXED_NOW);
-          const encoder = new TextEncoder();
-          const lines = ics.split('\r\n').filter((l) => l.length > 0);
-          return lines.every((l) => encoder.encode(l).length <= 75);
-        },
-      ),
+      fc.property(fc.string({ minLength: 1, maxLength: 200 }), (title) => {
+        const plan = makePlan();
+        plan.timeline[0]!.title = title;
+        plan.timeline[0]!.done = false;
+        const ics = buildIcs(plan, FIXED_NOW);
+        const encoder = new TextEncoder();
+        const lines = ics.split('\r\n').filter((l) => l.length > 0);
+        return lines.every((l) => encoder.encode(l).length <= 75);
+      }),
       { numRuns: 300 },
     );
   });
@@ -108,16 +119,13 @@ describe('buildIcs', () => {
   // Property: no bare LF in any output
   it('property: output never contains bare LF', () => {
     fc.assert(
-      fc.property(
-        fc.string({ minLength: 1, maxLength: 100 }),
-        (title) => {
-          const plan = makePlan();
-          plan.timeline[0]!.title = title;
-          plan.timeline[0]!.done = false;
-          const ics = buildIcs(plan, FIXED_NOW);
-          return !/(?<!\r)\n/.test(ics);
-        },
-      ),
+      fc.property(fc.string({ minLength: 1, maxLength: 100 }), (title) => {
+        const plan = makePlan();
+        plan.timeline[0]!.title = title;
+        plan.timeline[0]!.done = false;
+        const ics = buildIcs(plan, FIXED_NOW);
+        return !/(?<!\r)\n/.test(ics);
+      }),
       { numRuns: 300 },
     );
   });
