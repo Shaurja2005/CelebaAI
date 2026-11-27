@@ -1,6 +1,8 @@
 /**
- * Next.js middleware — adds security headers and nonce-based CSP.
+ * Next.js proxy (middleware) — adds security headers and nonce-based CSP.
  * Runs on every request before the page/API handler.
+ *
+ * Named "proxy" per Next.js 16.4+ file convention (replaces middleware.ts).
  */
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -15,7 +17,8 @@ function generateNonce(): string {
   return Buffer.from(bytes).toString('base64');
 }
 
-export function middleware(request: NextRequest): NextResponse {
+/** Applies security headers and per-request CSP nonce to every non-asset response. */
+export function proxy(request: NextRequest): NextResponse {
   const nonce = generateNonce();
   const isDev = process.env['NODE_ENV'] === 'development';
 
@@ -23,7 +26,7 @@ export function middleware(request: NextRequest): NextResponse {
   // See DECISIONS.md for the unsafe-inline style-src rationale
   const csp = [
     `default-src 'self'`,
-    `script-src 'nonce-${nonce}'${isDev ? " 'unsafe-eval'" : ''}`,
+    `script-src 'self' 'nonce-${nonce}'${isDev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
     `font-src 'self'`,
@@ -41,22 +44,20 @@ export function middleware(request: NextRequest): NextResponse {
     },
   });
 
-  // Inject nonce for use in _document/layout
+  // Inject nonce for use in layout/server components
   response.headers.set('x-nonce', nonce);
 
-  // Security headers
+  // Security headers (DOD.md Gate 3)
   response.headers.set('Content-Security-Policy', csp);
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=()',
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   );
-  response.headers.set(
-    'Strict-Transport-Security',
-    'max-age=31536000; includeSubDomains; preload',
-  );
+  response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
 
   return response;
 }

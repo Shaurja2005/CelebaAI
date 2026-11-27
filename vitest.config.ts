@@ -19,16 +19,20 @@ export default defineConfig({
       reporter: ['text', 'json', 'html'],
       reportsDirectory: './coverage',
       thresholds: {
-        lines: 65,
-        functions: 55,
-        branches: 45,
-        statements: 65,
+        lines: 80,
+        functions: 80,
+        branches: 75,
+        statements: 80,
+        'src/lib/domain/**': {
+          lines: 90,
+          branches: 85,
+        },
       },
       include: ['src/**/*'],
       exclude: [
         'src/app/**',
         'src/**/*.d.ts',
-        'src/middleware.ts',
+        'src/proxy.ts',
         // Server-only files cannot run in jsdom; covered by integration tests via mocks
         'src/lib/server/gemini.ts',
         'src/lib/server/logger.ts',
