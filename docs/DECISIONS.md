@@ -82,3 +82,19 @@ Format: date · decision · alternatives considered · reason
 **Alternatives:** Use `FlatCompat` with monkey-patched circular object resolution.
 **Reason:** `FlatCompat` throws circular JSON stringification errors when traversing `eslint-plugin-react` plugin references in ESLint 9. Native flat config is faster, cleaner, and the official forward-looking architecture for ESLint 9.
 
+
+---
+
+## 2026-11-27 — Next.js upgraded from 16.4.3 → 16.4.6 (security patch)
+
+**Decision:** Upgraded `next` and `eslint-config-next` from 16.4.3 to 16.4.6.
+**Alternatives:** Stay on 16.4.3; downgrade to a stable LTS.
+**Reason:** Next.js 16.4.3 had a known security vulnerability flagged by `SecurityFatalError` during `next build`. 16.4.6 is the latest patch release resolving this. Production audit (`npm audit --omit=dev --audit-level=high`) now returns 0 findings.
+
+---
+
+## 2026-11-27 — middleware.ts renamed to proxy.ts (Next.js 16.4+ convention)
+
+**Decision:** Renamed `src/middleware.ts` → `src/proxy.ts` exporting `proxy` and `config` per Next.js 16.4+ Proxy convention.
+**Alternatives:** Keep `middleware.ts` and suppress the deprecation warning.
+**Reason:** Next.js 16.4+ deprecates the `middleware` file convention in favour of `proxy` (`export function proxy(request: NextRequest)`). Renaming eliminates the build warning and aligns with the forward-looking API.

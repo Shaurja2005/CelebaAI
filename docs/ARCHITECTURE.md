@@ -61,11 +61,11 @@ The codebase enforces strict unidirectional dependencies (`app â†’ components â†
 
 | Risk ID | Threat Category | Scenario / Vector | Architectural Mitigation |
 |---|---|---|---|
-| **TM-1** | LLM: Prompt Injection | Malicious user input in title, style notes, or assistant prompt | Strict XML delimiters (`<user_input>`, `<plan_digest>`), instruction delimitation, system prompt instructions, canary token monitoring (`hasCanary`). Input treated as untrusted data. |
-| **TM-2** | LLM: Insecure Output Handling | Model outputs malicious scripts, unescaped links, or hallucinates URLs | Plain-text rendering only (zero `dangerouslySetInnerHTML`), strict Zod output parsing, output guard strips URLs, emails, phone numbers, and canary tokens. |
-| **TM-3** | LLM: Excessive Resource Use | Malicious client spams AI routes to exhaust API quotas | In-memory token-bucket rate limiter (20 req/min per IP with 429 Retry-After), payload size limit (32 KB, 413 response), 15 s timeout, token output caps (`maxOutputTokens: 2000`). |
+| **TM-1** | LLM: Prompt Injection | Malicious user input in title, style notes, or assistant prompt | Strict XML delimiters (`<user_input>`, `<plan_context>`, `<conversation>`), input sanitization (`sanitizeUserInput`), system prompt instructions, canary token monitoring (`hasCanary`). Event title is never sent to Gemini. |
+| **TM-2** | LLM: Insecure Output Handling | Model outputs malicious scripts, unescaped links, or hallucinates URLs | Plain-text rendering only (zero `dangerouslySetInnerHTML`), strict Zod output parsing, `isOutputSafe` guard rejects URLs, emails, phone numbers, currency amounts, and canary tokens to deterministic fallback. |
+| **TM-3** | LLM: Excessive Resource Use | Malicious client spams AI routes to exhaust API quotas | In-memory token-bucket rate limiter (20 req/min per IP with 429 `Retry-After`), payload size limits (8 KB / 16 KB, 413 response), 15 s `AbortSignal` timeout, token output caps (`maxOutputTokens: 2000` / `700`). |
 | **TM-4** | Information Disclosure | Secret API key leaked to browser bundle or git history | Server-only `GEMINI_API_KEY` (no `NEXT_PUBLIC_`), verified absent from `.next/static` via CI grep, sanitized logs containing no bodies or secrets. |
-| **TM-5** | OWASP: XSS & Clickjacking | Malicious script execution in client browser | Strict Content-Security-Policy with per-request nonce, `frame-ancestors 'none'`, `object-src 'none'`, HSTS, `X-Content-Type-Options: nosniff`. |
+| **TM-5** | OWASP: XSS & Clickjacking | Malicious script execution in client browser | Nonce-based Content-Security-Policy in `src/proxy.ts` (no `unsafe-eval` in production), `frame-ancestors 'none'`, `object-src 'none'`, COOP `same-origin`, HSTS, `X-Content-Type-Options: nosniff`. |
 | **TM-6** | Client Data Corrupt/Poisoning | Tampered or malformed JSON in browser `localStorage` | Strict Zod validation on read (`PlanSchema.safeParse`); gracefully falls back to clean state without crash. |
 
 ---

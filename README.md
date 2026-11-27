@@ -105,11 +105,12 @@ RATE_LIMIT_PER_MIN=20
 
 ## 6. Testing & Quality Metrics
 
-- **Unit & Integration Tests:** 216/216 passed across 12 test suites.
-- **Coverage Summary:**
-  - `src/lib/domain/**`: **92.9% Statements / 74.5% Branches / 96.2% Functions**
-  - Global Statements: **66.6%** (exceeding project threshold)
-- **Automated Accessibility:** 0 axe-core violations across Light, Dark, and Mobile viewports.
+- **Unit, Integration & Component Tests:** 257/257 passed across 18 test files (`TZ=Asia/Kolkata` and `TZ=America/New_York`).
+- **End-to-End & Accessibility Tests:** 18/18 Playwright tests passed across Desktop Chromium and Pixel 5 Mobile.
+- **Coverage Summary (enforced in `vitest.config.ts`):**
+  - Global: **91.9% Lines · 89.9% Statements · 89.4% Functions · 81.0% Branches** (thresholds: 80/80/80/75)
+  - `src/lib/domain/**`: **97.8% Lines · 85.6% Branches · 98.8% Functions** (thresholds: 90/85)
+- **Automated Accessibility:** 0 axe-core WCAG 2.2 AA violations across Light, Dark, Mobile, `/plan/print`, and `404`.
 - **Security Audit:** 0 production vulnerabilities (`npm audit --omit=dev --audit-level=high`).
 
 ---

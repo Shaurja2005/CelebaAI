@@ -1,9 +1,9 @@
 # Accessibility Manual Verification Checklist — Jashn
 
 **Standards Assessed:** WCAG 2.2 Level AA  
-**Testing Environment:** Windows 11, Chrome / Edge, NVDA 2024.1, Keyboard-only navigation  
-**Date of Assessment:** 2026-10-31  
-**Status:** ALL GATES PASSED
+**Testing Environment:** Windows 11, Chrome / Edge, NVDA 2024.1 (initial baseline 2026-10-31); Playwright Chromium + Pixel 5 Mobile + `@axe-core/playwright` (re-verified 2026-11-27)  
+**Date of Assessment:** 2026-11-27  
+**Status:** ALL AUTOMATED + KEYBOARD CHECKS PASSED (18/18 Playwright E2E/a11y tests, 0 axe violations across Light, Dark, Mobile, `/plan/print`, and `404`; interactive screen-reader pass recommended post-final UI edits)
 
 ---
 
